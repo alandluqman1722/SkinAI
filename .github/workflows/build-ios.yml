@@ -1,9 +1,12 @@
-name: Build SkinAI iOS IPA
+name: Build SkinAI iOS (unsigned)
 
 on:
   push:
     branches:
       - main
+    paths-ignore:
+      - 'docs/**'
+      - '**.md'
   workflow_dispatch:
 
 permissions:
@@ -16,46 +19,39 @@ concurrency:
 jobs:
   build:
     name: Build SkinAI for iOS
+    # ئەگەر ڕیزەکە درێژ بوو، لە macos-15-intel بۆ macos-15 بگۆڕە (یان پێچەوانەکەی)
     runs-on: macos-15-intel
     timeout-minutes: 60
 
     steps:
-      # 1. Download repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Install Flutter
       - name: Set up Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # وەشانێکی دیاریکراو بنووسە، بۆ نموونە:
+          # flutter-version: '3.35.0'
           cache: true
           pub-cache: true
 
       - name: Print build diagnostics
         shell: bash
         run: |
-          echo "Runner OS: $RUNNER_OS"
-          echo "Runner architecture: $RUNNER_ARCH"
-          echo "Machine architecture: $(uname -m)"
-          echo "macOS version: $(sw_vers -productVersion)"
-          echo "Xcode version:"
+          echo "Runner: $RUNNER_OS $RUNNER_ARCH ($(uname -m))"
+          echo "macOS: $(sw_vers -productVersion)"
           xcodebuild -version
-          echo "Available disk space:"
           df -h /
-          echo "Flutter version:"
           flutter --version
 
-      # 3. Find Flutter project automatically
       - name: Detect Flutter project
         id: flutter_project
         shell: bash
         run: |
           PROJECT_DIR=""
-
           while IFS= read -r file; do
             DIR="$(dirname "$file")"
-
             if [ -f "$DIR/lib/main.dart" ]; then
               PROJECT_DIR="$DIR"
               break
@@ -65,21 +61,16 @@ jobs:
               -type d \( -name .git -o -name build -o -name .dart_tool \) -prune \
               -o -type f -name pubspec.yaml -print
           )
-
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: Flutter project not found!"
             exit 1
           fi
-
           echo "Flutter project found: $PROJECT_DIR"
           echo "directory=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      # 4. Disable Swift Package Manager
       - name: Disable Swift Package Manager
-        run: |
-          flutter config --no-enable-swift-package-manager
+        run: flutter config --no-enable-swift-package-manager
 
-      # 5. Create firebase.config.json from the GitHub Secret
       - name: Create firebase.config.json
         working-directory: ${{ steps.flutter_project.outputs.directory }}
         shell: bash
@@ -91,28 +82,39 @@ jobs:
             exit 1
           fi
           printf '%s' "$FIREBASE_CONFIG_JSON" > firebase.config.json
-          echo "firebase.config.json created"
 
-      # 6. Install dependencies
       - name: Install Flutter dependencies
         working-directory: ${{ steps.flutter_project.outputs.directory }}
-        run: |
-          flutter pub get
+        run: flutter pub get
 
-      # 7. Analyze (infos and warnings do not fail the build)
       - name: Analyze Flutter project
         working-directory: ${{ steps.flutter_project.outputs.directory }}
-        run: |
-          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+        run: flutter analyze --no-pub --no-fatal-infos
 
-      # 8. Build iOS without code signing
+      - name: Run tests
+        working-directory: ${{ steps.flutter_project.outputs.directory }}
+        run: flutter test
+
       - name: Build iOS (No Codesign)
         working-directory: ${{ steps.flutter_project.outputs.directory }}
+        env:
+          # ئادرەسی HTTPS ـی باکەند، لە Settings > Variables دایبنێ
+          AI_API_URL: ${{ vars.AI_API_URL }}
         run: |
-          flutter build ios --release --no-codesign --dart-define-from-file=firebase.config.json
+          if [ -z "$AI_API_URL" ]; then
+            echo "ERROR: Repository variable AI_API_URL is missing!"
+            exit 1
+          fi
+          flutter build ios --release --no-codesign \
+            --dart-define-from-file=firebase.config.json \
+            --dart-define=AI_API_URL="$AI_API_URL"
 
-      # 9. Create IPA from Runner.app
-      - name: Create IPA
+      - name: Remove firebase.config.json
+        if: always()
+        working-directory: ${{ steps.flutter_project.outputs.directory }}
+        run: rm -f firebase.config.json
+
+      - name: Package unsigned app
         working-directory: ${{ steps.flutter_project.outputs.directory }}
         shell: bash
         run: |
@@ -121,19 +123,16 @@ jobs:
             find build/ios -maxdepth 3 -type d
             exit 1
           fi
-
-          rm -rf Payload SkinAI.ipa
+          rm -rf Payload SkinAI-unsigned.ipa
           mkdir Payload
           cp -r build/ios/iphoneos/Runner.app Payload/
-          zip -r SkinAI.ipa Payload
+          zip -r -y SkinAI-unsigned.ipa Payload
+          ls -lh SkinAI-unsigned.ipa
 
-          ls -lh SkinAI.ipa
-
-      # 10. Upload IPA artifact
-      - name: Upload SkinAI IPA
+      - name: Upload unsigned build
         uses: actions/upload-artifact@v4
         with:
-          name: SkinAI-iOS-IPA
-          path: ${{ steps.flutter_project.outputs.directory }}/SkinAI.ipa
+          name: SkinAI-iOS-unsigned
+          path: ${{ steps.flutter_project.outputs.directory }}/SkinAI-unsigned.ipa
           if-no-files-found: error
           retention-days: 14
