@@ -16,7 +16,7 @@ concurrency:
 jobs:
   build:
     name: Build SkinAI for iOS
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 60
 
     steps:
@@ -30,6 +30,21 @@ jobs:
         with:
           channel: stable
           cache: true
+          pub-cache: true
+
+      - name: Print build diagnostics
+        shell: bash
+        run: |
+          echo "Runner OS: $RUNNER_OS"
+          echo "Runner architecture: $RUNNER_ARCH"
+          echo "Machine architecture: $(uname -m)"
+          echo "macOS version: $(sw_vers -productVersion)"
+          echo "Xcode version:"
+          xcodebuild -version
+          echo "Available disk space:"
+          df -h /
+          echo "Flutter version:"
+          flutter --version
 
       # 3. Find Flutter project automatically
       - name: Detect Flutter project
@@ -122,15 +137,3 @@ jobs:
           path: ${{ steps.flutter_project.outputs.directory }}/SkinAI.ipa
           if-no-files-found: error
           retention-days: 14
-
-      # 11. Upload build logs if build fails
-      - name: Upload build diagnostics
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: SkinAI-iOS-Build-Diagnostics
-          path: |
-            **/build/ios/**/*.log
-            **/build/ios/Flutter/*.xcconfig
-          if-no-files-found: ignore
-          retention-days: 7
