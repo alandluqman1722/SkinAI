@@ -1,5 +1,4 @@
 import asyncio
-import json
 import tempfile
 import unittest
 from io import BytesIO
@@ -62,7 +61,7 @@ class IvyAIServiceTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 401)
 
-    def test_mock_response_is_saved_and_does_not_need_provider_key(self) -> None:
+    def test_mock_response_is_not_persisted_without_account_consent(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             history = Path(directory) / "scan_log.jsonl"
             with patch.dict(
@@ -74,7 +73,8 @@ class IvyAIServiceTests(unittest.TestCase):
                 },
             ):
                 response = self._post_analyze(
-                    files={"image": ("scan.png", png_image(), "image/png")}
+                    files={"image": ("scan.png", png_image(), "image/png")},
+                    data={"external_processing_consent": "true"},
                 )
             self.assertEqual(response.status_code, 200)
             result = response.json()
@@ -82,8 +82,7 @@ class IvyAIServiceTests(unittest.TestCase):
             self.assertIn("## Mock analysis", result["summary"])
             self.assertRegex(result["id"], r"^[0-9a-f-]{36}$")
             self.assertTrue(result["timestamp"])
-            saved = json.loads(history.read_text(encoding="utf-8").splitlines()[0])
-            self.assertEqual(saved, result)
+            self.assertFalse(history.exists())
 
     def test_opted_in_provider_analysis_creates_owner_scoped_record(self):
         image_bytes = png_image()
@@ -113,6 +112,7 @@ class IvyAIServiceTests(unittest.TestCase):
                     data={
                         "save_history": "true",
                         "image_storage_consent": "true",
+                        "external_processing_consent": "true",
                         "skin_illness_location": "left cheek",
                         "symptoms_details": "User-reported itching.",
                     },
@@ -126,21 +126,39 @@ class IvyAIServiceTests(unittest.TestCase):
         self.assertEqual(kwargs["original_content_type"], "image/png")
         self.assertEqual(kwargs["body_location"], "left cheek")
         self.assertEqual(kwargs["user_notes"], "User-reported itching.")
+        self.assertFalse(history.exists())
 
     def test_mock_result_cannot_be_saved_as_a_medical_record(self):
         with patch.dict("os.environ", {"MOCK_API": "1"}):
             response = self._post_analyze(
                 files={"image": ("scan.png", png_image(), "image/png")},
-                data={"save_history": "true"},
+                data={
+                    "save_history": "true",
+                    "external_processing_consent": "true",
+                },
             )
         self.assertEqual(response.status_code, 409)
 
     def test_original_image_consent_cannot_be_submitted_without_history_opt_in(self):
         response = self._post_analyze(
             files={"image": ("scan.png", png_image(), "image/png")},
-            data={"image_storage_consent": "true"},
+            data={
+                "image_storage_consent": "true",
+                "external_processing_consent": "true",
+            },
         )
         self.assertEqual(response.status_code, 400)
+
+    def test_analyze_requires_explicit_external_processing_consent(self):
+        response = self._post_analyze(
+            files={"image": ("scan.png", png_image(), "image/png")},
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            response.json()["detail"],
+            "Explicit external processing consent is required.",
+        )
 
     def test_missing_image_returns_400(self) -> None:
         response = self._post_analyze(files=None, data={})
@@ -178,6 +196,7 @@ class IvyAIServiceTests(unittest.TestCase):
                         "symptoms_duration": "2 weeks",
                         "symptoms_details": "itching",
                         "symptoms_change_over_time": "spreading",
+                        "external_processing_consent": "true",
                     },
                 )
 
@@ -205,7 +224,8 @@ class IvyAIServiceTests(unittest.TestCase):
                     {"MOCK_API": "0", "IVYAI_API_KEY": "test-key"},
                 ), patch.object(ai_service, "IvyAIProvider", return_value=provider):
                     response = self._post_analyze(
-                        files={"image": ("scan.png", png_image(), "image/png")}
+                        files={"image": ("scan.png", png_image(), "image/png")},
+                        data={"external_processing_consent": "true"},
                     )
                 self.assertEqual(response.status_code, expected_status)
 
@@ -225,7 +245,8 @@ class IvyAIServiceTests(unittest.TestCase):
             return_value=provider,
         ):
             response = self._post_analyze(
-                files={"image": ("scan.png", png_image(), "image/png")}
+                files={"image": ("scan.png", png_image(), "image/png")},
+                data={"external_processing_consent": "true"},
             )
 
         self.assertEqual(response.status_code, 502)
@@ -253,7 +274,8 @@ class IvyAIServiceTests(unittest.TestCase):
                 patch.object(ai_service, "IvyAIProvider", return_value=provider),
             ):
                 response = self._post_analyze(
-                    files={"image": ("scan.png", png_image(), "image/png")}
+                    files={"image": ("scan.png", png_image(), "image/png")},
+                    data={"external_processing_consent": "true"},
                 )
 
         self.assertEqual(response.status_code, 200)

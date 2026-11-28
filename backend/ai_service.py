@@ -1,10 +1,6 @@
-import json
-import logging
 import os
-import threading
 from datetime import datetime, timezone
 from io import BytesIO
-from pathlib import Path
 from uuid import uuid4
 
 from dotenv import load_dotenv
@@ -29,9 +25,6 @@ _SUPPORTED_FORMATS = {
     "GIF": "image/gif",
     "TIFF": "image/tiff",
 }
-_HISTORY_LOCK = threading.Lock()
-_logger = logging.getLogger(__name__)
-
 router = APIRouter(tags=["Ivy AI screening"])
 
 
@@ -108,32 +101,6 @@ async def _read_original_and_convert_image(
         ) from error
 
 
-def _history_path() -> Path:
-    configured_path = os.getenv("SKINAI_SCAN_HISTORY_PATH", "").strip()
-    return Path(configured_path) if configured_path else PROJECT_ROOT / "scan_log.jsonl"
-
-
-def _append_history(record: dict[str, object]) -> None:
-    path = _history_path()
-    try:
-        path.parent.mkdir(parents=True, exist_ok=True)
-        encoded = json.dumps(record, ensure_ascii=False, allow_nan=False)
-        with _HISTORY_LOCK, path.open("a", encoding="utf-8") as history:
-            history.write(encoded + "\n")
-    except (OSError, TypeError, ValueError) as error:
-        _logger.error(
-            "Could not persist Ivy AI history (%s).",
-            type(error).__name__,
-        )
-        raise HTTPException(
-            status_code=500,
-            detail=(
-                "The analysis completed, but local history could not be saved. "
-                "Do not retry immediately."
-            ),
-        ) from error
-
-
 def _validate_provider_result(payload: object) -> dict[str, object]:
     return validate_ivy_response(payload)
 
@@ -147,10 +114,16 @@ async def analyze(
     symptoms_change_over_time: str | None = Form(default=None),
     save_history: bool = Form(default=False),
     image_storage_consent: bool = Form(default=False),
+    external_processing_consent: bool = Form(default=False),
     user: dict = Depends(require_firebase_user),
 ) -> dict[str, object]:
     if image is None:
         raise HTTPException(status_code=400, detail="No input image provided.")
+    if not external_processing_consent:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit external processing consent is required.",
+        )
     if image_storage_consent and not save_history:
         raise HTTPException(
             status_code=400,
@@ -202,5 +175,4 @@ async def analyze(
             body_location=skin_illness_location,
             user_notes=symptoms_details,
         )
-    _append_history(response_data)
     return response_data

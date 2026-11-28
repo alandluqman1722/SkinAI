@@ -490,19 +490,25 @@ class RoutineController extends ChangeNotifier {
         _widgetClickSubscription ??= bridge.clicks.listen(
           _onWidgetUri,
           onError: (Object error, StackTrace stackTrace) {
-            debugPrint('Home screen widget click stream failed: $error');
+            if (kDebugMode) {
+              debugPrint('Home screen widget click stream failed: $error');
+            }
           },
         );
         unawaited(
           bridge.initialLaunch().then(
             _onWidgetUri,
             onError: (Object error, StackTrace stackTrace) {
-              debugPrint('Could not read home widget launch link: $error');
+              if (kDebugMode) {
+                debugPrint('Could not read home widget launch link: $error');
+              }
             },
           ),
         );
       } on MissingPluginException catch (error) {
-        debugPrint('Home screen widget bridge unavailable: $error');
+        if (kDebugMode) {
+          debugPrint('Home screen widget bridge unavailable: $error');
+        }
       }
     }
     await rescheduleEnabledTasks();
@@ -522,8 +528,11 @@ class RoutineController extends ChangeNotifier {
           .map((item) => decode(item as Map<String, dynamic>))
           .toList();
     } on Object catch (error, stackTrace) {
-      debugPrint(
-          'Invalid persisted routine data for $key: $error\n$stackTrace');
+      if (kDebugMode) {
+        debugPrint(
+          'Invalid persisted routine data for $key: $error\n$stackTrace',
+        );
+      }
       return fallback();
     }
   }
@@ -538,8 +547,11 @@ class RoutineController extends ChangeNotifier {
     try {
       return decode(jsonDecode(raw) as Map<String, dynamic>);
     } on Object catch (error, stackTrace) {
-      debugPrint(
-          'Invalid persisted routine data for $key: $error\n$stackTrace');
+      if (kDebugMode) {
+        debugPrint(
+          'Invalid persisted routine data for $key: $error\n$stackTrace',
+        );
+      }
       return fallback;
     }
   }

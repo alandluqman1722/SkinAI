@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:skin_ai/design/app_design_system.dart';
 import 'package:skin_ai/design/app_components.dart';
 import 'package:skin_ai/local_reminder_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -457,7 +458,7 @@ void main() {
     expect(settingsPalette.sub, const Color(0xFF94A3B8));
 
     final header = tester.widget<Text>(find.text('SKIN & AI'));
-    expect(header.style?.color, const Color(0xFF38BDF8));
+    expect(header.style?.color, settingsPalette.sub);
     final title = tester.widget<Text>(find.text('Primary skincare goal'));
     expect(title.style?.color, settingsPalette.text);
   });
@@ -511,6 +512,121 @@ void main() {
 
     await tester.tap(find.byType(PopupMenuButton<String>));
     await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('profile menu applies preferences and opens app pages', (
+    tester,
+  ) async {
+    _setViewport(tester, const Size(390, 844));
+    addTearDown(() {
+      tester.view.resetPhysicalSize();
+      tester.view.resetDevicePixelRatio();
+    });
+    SharedPreferences.setMockInitialValues({});
+    final controller = AppController();
+    await controller.init();
+
+    await tester.pumpWidget(_dashboardApp(controller));
+    await tester.pump();
+
+    Future<void> pumpAppAnimations() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+    }
+
+    Future<void> openProfileMenu() async {
+      await tester.tap(find.byType(PopupMenuButton<String>).first);
+      await pumpAppAnimations();
+    }
+
+    for (final language in AppLang.values) {
+      await openProfileMenu();
+      await tester.tap(find.text(langNames[language]!));
+      await pumpAppAnimations();
+
+      expect(controller.lang, language);
+      expect(
+        Directionality.of(tester.element(find.byType(DashboardScreen))),
+        LocaleHelper.directionFor(language.locale),
+      );
+      expect(
+        (await SharedPreferences.getInstance()).getString('lang'),
+        language.locale.languageCode,
+      );
+    }
+
+    expect(controller.themeMode, ThemeMode.dark);
+    await openProfileMenu();
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.check_rounded).first).color,
+      AppDesignTokens.blue,
+    );
+    await tester.tap(find.text(controller.t('light')));
+    await pumpAppAnimations();
+    expect(controller.themeMode, ThemeMode.light);
+    expect(
+      Theme.of(tester.element(find.byType(DashboardScreen))).brightness,
+      Brightness.light,
+    );
+    expect(
+      (await SharedPreferences.getInstance()).getString('theme'),
+      ThemeMode.light.name,
+    );
+
+    await openProfileMenu();
+    await tester.tap(find.text(controller.t('dark')));
+    await pumpAppAnimations();
+    expect(controller.themeMode, ThemeMode.dark);
+    expect(
+      Theme.of(tester.element(find.byType(DashboardScreen))).brightness,
+      Brightness.dark,
+    );
+    expect(
+      (await SharedPreferences.getInstance()).getString('theme'),
+      ThemeMode.dark.name,
+    );
+
+    await openProfileMenu();
+    await tester.tap(find.text(controller.t('about')));
+    await pumpAppAnimations();
+    expect(find.byType(AboutSkinAIScreen), findsOneWidget);
+    expect(find.text(controller.settingsText('aboutFeatures')), findsOneWidget);
+
+    await tester.drag(
+      find.descendant(
+        of: find.byType(AboutSkinAIScreen),
+        matching: find.byType(ListView),
+      ),
+      const Offset(0, -450),
+    );
+    await pumpAppAnimations();
+    await tester.tap(find.byIcon(Icons.privacy_tip_outlined));
+    await pumpAppAnimations();
+    expect(
+      find.text(controller.settingsText('privacyPolicy')),
+      findsOneWidget,
+    );
+    await tester.tap(find.text(controller.t('close')));
+    await pumpAppAnimations();
+    Navigator.of(tester.element(find.byType(AboutSkinAIScreen))).pop();
+    await pumpAppAnimations();
+
+    await openProfileMenu();
+    await tester.tap(find.text(controller.t('settings')).last);
+    await pumpAppAnimations();
+    expect(
+      tester.widget<GlassBottomNav>(find.byType(GlassBottomNav)).selectedIndex,
+      4,
+    );
+
+    await openProfileMenu();
+    await tester.tap(find.text(controller.t('signOut')).last);
+    await pumpAppAnimations();
+    expect(find.text(controller.t('signOutConfirm')), findsOneWidget);
+    await tester.tap(find.text(controller.t('cancel')));
+    await pumpAppAnimations();
+    expect(find.byType(DashboardScreen), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -577,6 +693,27 @@ void main() {
     expect(restored.notificationsEnabled, isTrue);
     expect(reminderService.enableCalls, 1);
   });
+}
+
+Widget _dashboardApp(AppController controller) {
+  return AppScope(
+    controller: controller,
+    child: Builder(
+      builder: (context) {
+        final app = AppScope.of(context);
+        return MaterialApp(
+          theme: ThemeData.light(),
+          darkTheme: ThemeData.dark(),
+          themeMode: app.themeMode,
+          builder: (context, child) => Directionality(
+            textDirection: LocaleHelper.directionFor(app.lang.locale),
+            child: child!,
+          ),
+          home: const DashboardScreen(),
+        );
+      },
+    ),
+  );
 }
 
 void _setViewport(WidgetTester tester, Size size) {

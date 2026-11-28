@@ -44,13 +44,17 @@ class HomeWidgetBridge implements RoutineWidgetBridge {
         qualifiedAndroidName: androidWidgetClass,
       );
       if (updated != true) {
-        debugPrint(
-          'SkinAI home widget update is not available yet. Add the widget '
-          'to the launcher and configure the iOS App Group if applicable.',
-        );
+        if (kDebugMode) {
+          debugPrint(
+            'SkinAI home widget update is not available yet. Add the widget '
+            'to the launcher and configure the iOS App Group if applicable.',
+          );
+        }
       }
     } on MissingPluginException catch (error) {
-      debugPrint('Home screen widget bridge unavailable: $error');
+      if (kDebugMode) {
+        debugPrint('Home screen widget bridge unavailable: $error');
+      }
     }
   }
 

@@ -408,6 +408,17 @@ void main() {
       ),
       AuthError.none,
     );
+    await controller.addScan(
+      const ScanRecord(
+        cls: 'eczema',
+        conf: 72,
+        mel: false,
+        ts: 1,
+      ),
+    );
+    final preferences = await SharedPreferences.getInstance();
+    final savedHistory = preferences.getString('scans_person@example.com');
+    expect(savedHistory, isNotNull);
     var notifications = 0;
     controller.addListener(() => notifications++);
 
@@ -419,6 +430,10 @@ void main() {
     expect(gateway.signOutCalls, 1);
     expect(notifications, 1);
     expect(gateway.currentUser, isNull);
+    expect(
+      preferences.getString('scans_person@example.com'),
+      savedHistory,
+    );
   });
 
   test('verified sign-in succeeds', () async {

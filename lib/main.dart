@@ -8,13 +8,14 @@ import 'package:crypto/crypto.dart';
 import 'package:http_parser/http_parser.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart'
-    show kIsWeb, defaultTargetPlatform, TargetPlatform;
+    show kDebugMode, kIsWeb, defaultTargetPlatform, TargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:skin_ai/image_picker_feedback.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:skin_ai/design/app_components.dart';
@@ -101,10 +102,14 @@ class _SkinAIStartupState extends State<SkinAIStartup> {
         firebaseAuth = FirebaseAuth.instance;
       } on FirebaseException catch (error) {
         firebaseSetupError = error.code;
-        debugPrint('Firebase initialization failed: ${error.code}');
+        if (kDebugMode) {
+          debugPrint('Firebase initialization failed: ${error.code}');
+        }
       } on Object catch (error, stackTrace) {
         firebaseSetupError = error.runtimeType.toString();
-        debugPrint('Firebase initialization failed: $error\n$stackTrace');
+        if (kDebugMode) {
+          debugPrint('Firebase initialization failed: $error\n$stackTrace');
+        }
       }
     } else {
       firebaseSetupError = FirebaseClientConfig.configurationError;
@@ -121,7 +126,9 @@ class _SkinAIStartupState extends State<SkinAIStartup> {
         setState(() => _controller = controller);
       }
     } on Object catch (error, stackTrace) {
-      debugPrint('SkinAI startup failed: $error\n$stackTrace');
+      if (kDebugMode) {
+        debugPrint('SkinAI startup failed: $error\n$stackTrace');
+      }
       if (mounted && attempt == _initializationAttempt) {
         setState(() => _startupError = error);
       }
@@ -1806,12 +1813,16 @@ class AppController extends ChangeNotifier {
     } on UnsupportedError {
       return AuthError.providerUnavailable;
     } on PlatformException catch (error) {
-      debugPrint('$provider sign-in failed (${error.code}).');
+      if (kDebugMode) {
+        debugPrint('$provider sign-in failed (${error.code}).');
+      }
       return error.code.toLowerCase().contains('network')
           ? AuthError.networkError
           : AuthError.authFailed;
     } on Exception catch (error) {
-      debugPrint('$provider sign-in failed (${error.runtimeType}).');
+      if (kDebugMode) {
+        debugPrint('$provider sign-in failed (${error.runtimeType}).');
+      }
       return AuthError.authFailed;
     }
   }
@@ -1849,7 +1860,9 @@ class AppController extends ChangeNotifier {
       return _mapFirebaseAuthError(error);
     } on Exception catch (error) {
       service.discardPendingCredential();
-      debugPrint('Provider linking failed (${error.runtimeType}).');
+      if (kDebugMode) {
+        debugPrint('Provider linking failed (${error.runtimeType}).');
+      }
       return AuthError.serviceUnavailable;
     }
   }
@@ -1893,19 +1906,25 @@ class AppController extends ChangeNotifier {
           !uri.hasAuthority ||
           !{'http', 'https'}.contains(uri.scheme) ||
           uri.host.isEmpty) {
-        debugPrint('Login activity was not recorded: invalid API URL.');
+        if (kDebugMode) {
+          debugPrint('Login activity was not recorded: invalid API URL.');
+        }
         return;
       }
       final response = await http.post(uri, headers: {
         'Authorization': 'Bearer $token'
       }).timeout(const Duration(seconds: 8));
       if (response.statusCode != 204) {
-        debugPrint(
-          'Login activity was not recorded (HTTP ${response.statusCode}).',
-        );
+        if (kDebugMode) {
+          debugPrint(
+            'Login activity was not recorded (HTTP ${response.statusCode}).',
+          );
+        }
       }
     } on Exception catch (error) {
-      debugPrint('Login activity could not be recorded: $error');
+      if (kDebugMode) {
+        debugPrint('Login activity could not be recorded: $error');
+      }
     }
   }
 
@@ -2680,7 +2699,9 @@ class _SplashScreenState extends State<SplashScreen> {
         await _videoController.play();
       }
     } catch (error) {
-      debugPrint('Splash video initialization or playback failed: $error');
+      if (kDebugMode) {
+        debugPrint('Splash video initialization or playback failed: $error');
+      }
       _goNext();
     }
   }
@@ -2688,7 +2709,9 @@ class _SplashScreenState extends State<SplashScreen> {
   void _checkVideoEnd() {
     final value = _videoController.value;
     if (value.hasError) {
-      debugPrint('Splash video playback failed: ${value.errorDescription}');
+      if (kDebugMode) {
+        debugPrint('Splash video playback failed: ${value.errorDescription}');
+      }
       _goNext();
       return;
     }
@@ -3687,29 +3710,44 @@ class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
                                               platform ==
                                                   TargetPlatform.android)) ...[
                                         const SizedBox(height: 18),
-                                        Row(
-                                          children: [
-                                            Expanded(
-                                                child:
-                                                    Divider(color: p.border)),
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                      horizontal: 12),
-                                              child: Text(
-                                                a.t('continueWith'),
-                                                style: TextStyle(
-                                                  color: p.hint,
-                                                  fontSize: 11,
-                                                  letterSpacing: 1.2,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
+                                        LayoutBuilder(
+                                          builder: (context, constraints) {
+                                            final label = Text(
+                                              a.t('continueWith'),
+                                              textAlign: TextAlign.center,
+                                              maxLines: 2,
+                                              style: TextStyle(
+                                                color: p.hint,
+                                                fontSize: 11,
+                                                letterSpacing: 1.2,
+                                                fontWeight: FontWeight.w700,
                                               ),
-                                            ),
-                                            Expanded(
-                                                child:
-                                                    Divider(color: p.border)),
-                                          ],
+                                            );
+                                            if (constraints.maxWidth < 360) {
+                                              return Center(child: label);
+                                            }
+                                            return Row(
+                                              children: [
+                                                Expanded(
+                                                  child: Divider(
+                                                    color: p.border,
+                                                  ),
+                                                ),
+                                                Padding(
+                                                  padding: const EdgeInsets
+                                                      .symmetric(
+                                                    horizontal: 12,
+                                                  ),
+                                                  child: label,
+                                                ),
+                                                Expanded(
+                                                  child: Divider(
+                                                    color: p.border,
+                                                  ),
+                                                ),
+                                              ],
+                                            );
+                                          },
                                         ),
                                         const SizedBox(height: 14),
                                         if (platform == TargetPlatform.iOS &&
@@ -3890,10 +3928,8 @@ class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
           const SizedBox(height: AppSpacing.x3),
           Text(
             a.t('welcomeBody'),
-            style: Theme.of(context)
-                .textTheme
-                .bodyMedium
-                ?.copyWith(color: p.sub),
+            style:
+                Theme.of(context).textTheme.bodyMedium?.copyWith(color: p.sub),
           ),
           const SizedBox(height: AppSpacing.x8),
           Container(
@@ -3964,6 +4000,7 @@ class _AuthScreenState extends State<AuthScreen> with WidgetsBindingObserver {
               child: Text(
                 text,
                 textAlign: TextAlign.center,
+                maxLines: 2,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: selected
                           ? Theme.of(context).colorScheme.onPrimary
@@ -4720,6 +4757,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
         showNotice(context, AppScope.read(context).t('signOutFailed'));
       }
       return;
+    } on Object catch (error, stackTrace) {
+      if (kDebugMode) {
+        debugPrint('Sign out failed: $error\n$stackTrace');
+      }
+      if (mounted) {
+        showNotice(context, AppScope.read(context).t('signOutFailed'));
+      }
+      return;
     }
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
@@ -4817,13 +4862,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     } else if (v == 'settings') {
       _selectTab(4);
     } else if (v == 'about') {
-      showAboutDialog(
-        context: context,
-        applicationName: 'Skin AI',
-        applicationVersion: '1.0.0',
-        applicationIcon: const AppLogo(size: 52),
-        children: [Text(a.t('aboutText'))],
-      );
+      _openAboutPage(context);
     } else if (v == 'signout') {
       _confirmSignOut();
     }
@@ -4848,7 +4887,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Icon(icon, size: 20, color: p.accent),
             const SizedBox(width: 12),
             Expanded(child: Text(label, style: TextStyle(color: p.text))),
-            if (checked) Icon(Icons.check_rounded, size: 18, color: p.accent),
+            if (checked)
+              const Icon(
+                Icons.check_rounded,
+                size: 18,
+                color: AppDesignTokens.blue,
+              ),
           ],
         ),
       );
@@ -4880,6 +4924,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         PopupMenuButton<String>(
           tooltip: a.t('settings'),
           color: p.panel,
+          popUpAnimationStyle: const AnimationStyle(
+            duration: AppMotion.standard,
+            reverseDuration: AppMotion.fast,
+          ),
           onSelected: _onMenu,
           itemBuilder: (_) => [
             for (final l
@@ -7052,8 +7100,7 @@ class _ProfileCard extends StatelessWidget {
                         decoration: BoxDecoration(
                           color:
                               p.accent.withValues(alpha: isDark ? 0.16 : 0.08),
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.pill),
+                          borderRadius: BorderRadius.circular(AppRadius.pill),
                         ),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(
@@ -7886,40 +7933,73 @@ class _SettingsScreenState extends State<SettingsScreen> {
           },
         );
 
-    Widget themeSelector() => SegmentedButton<ThemeMode>(
-          style: ButtonStyle(
-            foregroundColor: WidgetStateProperty.resolveWith(
-              (states) =>
-                  states.contains(WidgetState.selected) ? blueAccent : p.sub,
-            ),
-            backgroundColor: WidgetStateProperty.resolveWith(
-              (states) => states.contains(WidgetState.selected)
-                  ? blueAccent.withValues(alpha: 0.16)
-                  : p.panel,
-            ),
-            side: WidgetStatePropertyAll(BorderSide(color: border)),
-          ),
-          showSelectedIcon: false,
-          segments: [
-            ButtonSegment<ThemeMode>(
-              value: ThemeMode.system,
-              label: Text(text('auto')),
-              icon: const Icon(Icons.phone_android_rounded, size: 16),
-            ),
-            ButtonSegment<ThemeMode>(
-              value: ThemeMode.light,
-              label: Text(text('light')),
-              icon: const Icon(Icons.light_mode_rounded, size: 16),
-            ),
-            ButtonSegment<ThemeMode>(
-              value: ThemeMode.dark,
-              label: Text(text('dark')),
-              icon: const Icon(Icons.dark_mode_rounded, size: 16),
-            ),
-          ],
-          selected: {a.themeMode},
-          onSelectionChanged: (selection) =>
-              unawaited(a.setTheme(selection.first)),
+    Widget themeSelector() => LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 360) {
+              return Wrap(
+                spacing: AppSpacing.x2,
+                runSpacing: AppSpacing.x2,
+                children: [
+                  for (final (mode, icon) in const [
+                    (ThemeMode.system, Icons.phone_android_rounded),
+                    (ThemeMode.light, Icons.light_mode_rounded),
+                    (ThemeMode.dark, Icons.dark_mode_rounded),
+                  ])
+                    ChoiceChip(
+                      avatar: Icon(icon, size: 16),
+                      label: Text(
+                        text(
+                          switch (mode) {
+                            ThemeMode.system => 'auto',
+                            ThemeMode.light => 'light',
+                            ThemeMode.dark => 'dark',
+                          },
+                        ),
+                      ),
+                      selected: a.themeMode == mode,
+                      onSelected: (_) => unawaited(a.setTheme(mode)),
+                    ),
+                ],
+              );
+            }
+
+            return SegmentedButton<ThemeMode>(
+              style: ButtonStyle(
+                foregroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? blueAccent
+                      : p.sub,
+                ),
+                backgroundColor: WidgetStateProperty.resolveWith(
+                  (states) => states.contains(WidgetState.selected)
+                      ? blueAccent.withValues(alpha: 0.16)
+                      : p.panel,
+                ),
+                side: WidgetStatePropertyAll(BorderSide(color: border)),
+              ),
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.system,
+                  label: Text(text('auto')),
+                  icon: const Icon(Icons.phone_android_rounded, size: 16),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.light,
+                  label: Text(text('light')),
+                  icon: const Icon(Icons.light_mode_rounded, size: 16),
+                ),
+                ButtonSegment<ThemeMode>(
+                  value: ThemeMode.dark,
+                  label: Text(text('dark')),
+                  icon: const Icon(Icons.dark_mode_rounded, size: 16),
+                ),
+              ],
+              selected: {a.themeMode},
+              onSelectionChanged: (selection) =>
+                  unawaited(a.setTheme(selection.first)),
+            );
+          },
         );
 
     Widget preferenceRow({
@@ -8216,15 +8296,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             preferenceRow(
               icon: Icons.info_outline_rounded,
               title: text('about'),
-              value: text('version'),
+              value: text('aboutSub'),
               accent: blueAccent,
               last: true,
-              onTap: () => unawaited(
-                _showInformation(
-                  'about',
-                  '${text('aboutDescription')}\n\n${text('version')}',
-                ),
-              ),
+              onTap: () => _openAboutPage(context),
             ),
           ],
         ),
@@ -8260,14 +8335,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     size: 20,
                   ),
                   const SizedBox(width: 12),
-                  Text(
-                    text('signOut'),
-                    style: TextStyle(
-                      color: isDark
-                          ? const Color(0xFFFFB4AB)
-                          : const Color(0xFFD94E4A),
-                      fontWeight: FontWeight.w700,
-                      fontSize: 14,
+                  Flexible(
+                    child: Text(
+                      text('signOut'),
+                      style: TextStyle(
+                        color: isDark
+                            ? const Color(0xFFFFB4AB)
+                            : const Color(0xFFD94E4A),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ],
@@ -8343,6 +8420,214 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+void _openAboutPage(BuildContext context) {
+  Navigator.of(context).push(
+    fadeRoute(const AboutSkinAIScreen()),
+  );
+}
+
+class AboutSkinAIScreen extends StatefulWidget {
+  const AboutSkinAIScreen({super.key});
+
+  @override
+  State<AboutSkinAIScreen> createState() => _AboutSkinAIScreenState();
+}
+
+class _AboutSkinAIScreenState extends State<AboutSkinAIScreen> {
+  late final Future<PackageInfo> _packageInfo;
+
+  @override
+  void initState() {
+    super.initState();
+    _packageInfo = PackageInfo.fromPlatform();
+  }
+
+  Future<void> _showPrivacyPolicy(
+    AppController controller,
+    Pal palette,
+  ) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: palette.panel,
+        title: Text(
+          controller.settingsText('privacy'),
+          style: TextStyle(color: palette.text),
+        ),
+        content: SingleChildScrollView(
+          child: Text(
+            controller.settingsText('privacyPolicy'),
+            style: TextStyle(color: palette.sub, height: 1.55),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: Text(controller.t('close')),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = AppScope.of(context);
+    final palette = Pal.of(context);
+    final localizations =
+        AppLocalizations.forLanguageCode(controller.lang.locale.languageCode);
+    final features = <(IconData, String)>[
+      (Icons.center_focus_strong_rounded, controller.t('scanner')),
+      (Icons.history_rounded, controller.t('history')),
+      (
+        Icons.chat_bubble_outline_rounded,
+        controller.t('skinChatDescription'),
+      ),
+      (
+        Icons.checklist_rounded,
+        controller.routineText('routines'),
+      ),
+      (
+        Icons.medical_services_outlined,
+        localizations.text('title', domain: 'doctors'),
+      ),
+    ];
+
+    Widget panel({required Widget child}) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(AppSpacing.x4),
+          decoration: BoxDecoration(
+            color: palette.panel,
+            borderRadius: BorderRadius.circular(AppRadius.large),
+            border: Border.all(color: palette.border),
+          ),
+          child: child,
+        );
+
+    return Scaffold(
+      appBar: AppBar(title: Text(controller.settingsText('about'))),
+      body: SafeArea(
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(
+              maxWidth: AppBreakpoints.contentMaxWidth,
+            ),
+            child: ListView(
+              padding: const EdgeInsets.all(AppSpacing.x4),
+              children: [
+                panel(
+                  child: Column(
+                    children: [
+                      const AppLogo(size: 84),
+                      const SizedBox(height: AppSpacing.x4),
+                      Text(
+                        'SkinAI',
+                        style: Theme.of(context)
+                            .textTheme
+                            .headlineSmall
+                            ?.copyWith(color: palette.text),
+                      ),
+                      const SizedBox(height: AppSpacing.x2),
+                      FutureBuilder<PackageInfo>(
+                        future: _packageInfo,
+                        builder: (context, snapshot) {
+                          final versionLabel = snapshot.hasError
+                              ? controller.settingsText('versionUnavailable')
+                              : snapshot.hasData
+                                  ? controller.settingsText(
+                                      'version',
+                                      arguments: {
+                                        'version': snapshot.data!.version,
+                                      },
+                                    )
+                                  : null;
+                          return versionLabel == null
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  versionLabel,
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(color: palette.sub),
+                                );
+                        },
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.x4),
+                panel(
+                  child: Text(
+                    controller.settingsText('aboutDescription'),
+                    style: TextStyle(
+                      color: palette.text,
+                      height: 1.55,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.x4),
+                Text(
+                  controller.settingsText('aboutFeatures'),
+                  style: Theme.of(context)
+                      .textTheme
+                      .titleLarge
+                      ?.copyWith(color: palette.text),
+                ),
+                const SizedBox(height: AppSpacing.x2),
+                panel(
+                  child: Column(
+                    children: [
+                      for (var index = 0; index < features.length; index++) ...[
+                        if (index > 0) Divider(color: palette.border),
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: Icon(
+                            features[index].$1,
+                            color: palette.accent,
+                          ),
+                          title: Text(
+                            features[index].$2,
+                            style: TextStyle(color: palette.text),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.x4),
+                panel(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton.icon(
+                      onPressed: () => _showPrivacyPolicy(controller, palette),
+                      icon: const Icon(Icons.privacy_tip_outlined),
+                      label: Text(controller.settingsText('privacy')),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.x6),
+                Text(
+                  controller.settingsText('copyright'),
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: palette.sub,
+                      ),
+                ),
+                const SizedBox(height: AppSpacing.x4),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

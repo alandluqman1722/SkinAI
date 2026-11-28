@@ -657,11 +657,15 @@ const translationsEn = <String, Map<String, String>>{
     'privacy': 'Privacy',
     'privacySub': 'Your data and permissions',
     'privacyPolicy':
-        'Skin photos are sent to the configured AI server only after you choose Analyze. Photos are not uploaded to Firebase. Scan history is stored on this device only when Retain analysis history is enabled. AI results are estimates, not a medical diagnosis.',
+        'Your skin image and assessment details are sent to the configured SkinAI service. The skin image is forwarded to Ivy AI for screening, and a medication name may be checked against the FDA openFDA database or NIH DailyMed. Assessment data and selected files are stored with your authenticated account only if you grant encrypted-storage consent. This summary is not a substitute for SkinAI’s full privacy policy.',
     'about': 'About SkinAI',
-    'version': 'Version 1.0.0',
+    'aboutSub': 'Details',
+    'version': 'Version {version}',
+    'versionUnavailable': 'Version information is unavailable.',
     'aboutDescription':
         'SkinAI helps you review skin images with an AI-assisted estimate. It is not a medical diagnostic tool.',
+    'aboutFeatures': 'Available features',
+    'copyright': 'Copyright © SkinAI',
     'aboutDataSources': 'ABOUT & AI SERVICE',
     'howSkinAiWorks': 'How SkinAI works',
     'howSkinAiWorksBody':
@@ -1052,7 +1056,7 @@ const translationsEn = <String, Map<String, String>>{
     'storageDescription': 'Stored only in your account for later reference.',
     'processingConsentTitle': 'Sensitive health information',
     'processingConsentBody':
-        'Only your skin image is sent to Ivy AI for skin-condition screening. Medication photos and medical reports are not automatically read or interpreted. Details you enter are used in a deterministic summary; medication references may be checked against official FDA/DailyMed sources. Continue only if you consent to this processing.',
+        'Your answers, skin image, medication details, and selected reports are sent to the configured SkinAI service for this assessment. Your skin image is forwarded to Ivy AI for screening, and a medication name may be checked against the FDA openFDA database or NIH DailyMed. Medication images and reports are not sent to those lookup services or automatically interpreted. Assessment data and selected files are stored with your authenticated account only if you separately grant encrypted-storage consent. Continue only if you consent to this processing.',
     'consentContinue': 'I consent and continue',
     'startAssessment': 'Continue to medical assessment',
     'quickScan': 'Image screening only',

@@ -184,6 +184,19 @@ void main() {
     expect((await SharedPreferences.getInstance()).getString('lang'), 'bad');
   });
 
+  test('About version labels interpolate the configured app version', () {
+    for (final language in ['ku', 'bad', 'en', 'ar']) {
+      expect(
+        AppLocalizations.forLanguageCode(language).text(
+          'version',
+          domain: 'settings',
+          arguments: const {'version': '2.7.4'},
+        ),
+        contains('2.7.4'),
+      );
+    }
+  });
+
   test('language changes update immediately and persist across controllers',
       () async {
     SharedPreferences.setMockInitialValues({});

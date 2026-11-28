@@ -148,7 +148,18 @@ class SocialAuthService {
     await _auth.signOut();
     _pendingCredential = null;
     final googleSignIn = _googleSignIn;
-    if (googleSignIn != null) await googleSignIn.signOut();
+    if (googleSignIn != null) {
+      try {
+        await googleSignIn.signOut();
+      } on Exception catch (error, stackTrace) {
+        if (kDebugMode) {
+          debugPrint(
+            'Google provider sign-out failed after Firebase sign-out: '
+            '$error\n$stackTrace',
+          );
+        }
+      }
+    }
   }
 
   String _secureNonce([int length = 32]) {

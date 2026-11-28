@@ -21,13 +21,12 @@ dependencies:
 
   # Image and file handling
   image_picker: ^1.0.7
-  # تەنها ئەگەر PDF/فایلی تر هەڵدەبژێریت بیهێڵەرەوە، ئەگەرنا لایبە
   file_picker: ^8.1.7
 
   # Local storage
   shared_preferences: ^2.2.2
-  # بۆ هەڵگرتنی کلیلی کۆدکردن بە شێوەیەکی پارێزراو (Keychain / Keystore)
-  flutter_secure_storage: ^9.2.2
+  # دواتر کە کۆدی کۆدکردنی مێژوو نووسرا، ئەم دێڕە چالاک بکە:
+  # flutter_secure_storage: ^9.2.2
 
   # Firebase
   firebase_core: ^5.1.0
@@ -72,7 +71,6 @@ dev_dependencies:
   flutter_lints: ^4.0.0
   flutter_launcher_icons: ^0.13.1
 
-# ئەگەر دوای لابردنی ئەمە `flutter pub get` بێ کێشە کار کرد، لای ببە
 dependency_overrides:
   image: 4.8.0
 
@@ -81,8 +79,7 @@ flutter:
 
   assets:
     - assets/icon/logo.png
-    - assets/icon/logo_foreground.png
-    - assets/video/intro.mp4
+    - gemini_generated_video_a4162dd9.mp4
 
 flutter_launcher_icons:
   android: "launcher_icon"
@@ -90,4 +87,4 @@ flutter_launcher_icons:
   remove_alpha_ios: true
   image_path: "assets/icon/logo.png"
   adaptive_icon_background: "#050714"
-  adaptive_icon_foreground: "assets/icon/logo_foreground.png"
+  adaptive_icon_foreground: "assets/icon/logo.png"

@@ -42,14 +42,16 @@ class MedicalKnowledgeService:
             "limit": "1",
         }
         api_key = os.getenv("OPENFDA_API_KEY", "").strip()
-        if api_key:
-            params["api_key"] = api_key
         try:
             async with httpx.AsyncClient(
                 timeout=httpx.Timeout(_REFERENCE_TIMEOUT, connect=4.0)
             ) as client:
                 response = await asyncio.wait_for(
-                    client.get(_OPENFDA_URL, params=params),
+                    client.get(
+                        _OPENFDA_URL,
+                        params=params,
+                        auth=(api_key, "") if api_key else None,
+                    ),
                     timeout=_REFERENCE_TIMEOUT,
                 )
         except (httpx.TimeoutException, asyncio.TimeoutError):
@@ -117,14 +119,7 @@ class MedicalKnowledgeService:
         if not any(
             _name_matches(query, candidate)
             for key in ("brand_name", "generic_name", "substance_name")
-            for candidate in (
-                openfda.get(key)
-                if isinstance(openfda.get(key), list)
-                else [openfda[key]]
-                if isinstance(openfda.get(key), str)
-                else []
-            )
-            if isinstance(candidate, str)
+            for candidate in self._values(openfda, key)
         ):
             log_provider_call(
                 provider="OpenFDA",
@@ -147,7 +142,7 @@ class MedicalKnowledgeService:
         )
         result = {
             "active_ingredients": ingredients[:10],
-            "category": (label.get("product_type") or [None])[0],
+            "category": (self._values(openfda, "product_type") or [None])[0],
             "intended_uses": indications[:10],
             "how_it_works": "",
             "common_side_effects": adverse[:10],
@@ -280,11 +275,16 @@ class MedicalKnowledgeService:
         for field in fields:
             value = label.get(field)
             if isinstance(value, list):
-                return [
-                    item.strip()[:4000]
-                    for item in value
-                    if isinstance(item, str) and item.strip()
-                ]
+                values = value
+            elif isinstance(value, str):
+                values = [value]
+            else:
+                continue
+            return [
+                item.strip()[:4000]
+                for item in values
+                if isinstance(item, str) and item.strip()
+            ]
         return []
 
     @staticmethod
