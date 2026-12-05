@@ -4,9 +4,8 @@ from pathlib import Path
 from threading import Lock
 from typing import Any
 
-from dotenv import load_dotenv
+from .configuration import PROJECT_ROOT, load_backend_environment
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
 _initialization_lock = Lock()
 
 _configuration_help = (
@@ -35,7 +34,7 @@ def _frontend_project_id() -> str | None:
 
 
 def initialize_firebase_app(*, project_id: str | None = None):
-    load_dotenv(PROJECT_ROOT / ".env", override=False)
+    load_backend_environment()
 
     frontend_project_id = _frontend_project_id()
     configured_project_id = (

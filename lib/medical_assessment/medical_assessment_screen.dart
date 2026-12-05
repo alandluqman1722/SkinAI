@@ -15,6 +15,7 @@ class MedicalAssessmentScreen extends StatefulWidget {
     required this.skinFilename,
     required this.baseUrl,
     required this.tokenProvider,
+    this.initialStorageConsent = false,
     this.initialResult,
     this.bodyLocation = '',
     this.symptomsDuration = '',
@@ -26,6 +27,7 @@ class MedicalAssessmentScreen extends StatefulWidget {
   final String skinFilename;
   final String baseUrl;
   final AssessmentTokenProvider tokenProvider;
+  final bool initialStorageConsent;
   final MedicalAssessmentResult? initialResult;
   final String bodyLocation;
   final String symptomsDuration;
@@ -83,6 +85,7 @@ class _MedicalAssessmentScreenState extends State<MedicalAssessmentScreen> {
       baseUrl: widget.baseUrl,
       tokenProvider: widget.tokenProvider,
     );
+    _storageConsent = widget.initialStorageConsent;
     _result = widget.initialResult;
     _durationController.text = widget.symptomsDuration;
     _symptomsController.text = widget.symptomsDetails;
@@ -1047,6 +1050,14 @@ class _MedicalAssessmentScreenState extends State<MedicalAssessmentScreen> {
   Widget _buildMedicationResult(MedicalAssessmentResult result) {
     final medication = result.medication;
     final history = result.medicationHistory;
+    final hasMedication = medication != null;
+    final colorScheme = Theme.of(context).colorScheme;
+    final warningBackground = hasMedication
+        ? colorScheme.errorContainer
+        : colorScheme.surfaceContainerHighest;
+    final warningForeground = hasMedication
+        ? colorScheme.onErrorContainer
+        : colorScheme.onSurfaceVariant;
     return _card(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1056,25 +1067,28 @@ class _MedicalAssessmentScreenState extends State<MedicalAssessmentScreen> {
             Icons.medication_outlined,
           ),
           Container(
+            key: const ValueKey('assessment-medication-safety-banner'),
             padding: const EdgeInsets.all(AppSpacing.x3),
             decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.errorContainer,
+              color: warningBackground,
               borderRadius: BorderRadius.circular(AppRadius.medium),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(
-                  Icons.warning_amber_rounded,
-                  color: Theme.of(context).colorScheme.error,
+                  hasMedication
+                      ? Icons.warning_amber_rounded
+                      : Icons.info_outline_rounded,
+                  color: hasMedication
+                      ? colorScheme.error
+                      : colorScheme.onSurfaceVariant,
                 ),
                 const SizedBox(width: AppSpacing.x2),
                 Expanded(
                   child: Text(
                     _t('medicationSafetyWarning'),
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
+                    style: TextStyle(color: warningForeground),
                   ),
                 ),
               ],
@@ -1174,7 +1188,11 @@ class _MedicalAssessmentScreenState extends State<MedicalAssessmentScreen> {
             ),
           ],
           const SizedBox(height: AppSpacing.x2),
-          Text(_t('screeningLimitations')),
+          Text(
+            _t('medicationInformationDisclaimer'),
+            key: const ValueKey('assessment-medication-disclaimer'),
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
         ],
       ),
     );

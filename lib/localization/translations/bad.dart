@@ -181,6 +181,9 @@ const translationsBad = <String, Map<String, String>>{
     'sensitiveImageTitle': 'تایبەتمەندییا وێنەیێ هەستیار',
     'sensitiveImageBody':
         'وێنەیێ تە ب شێوەیەکێ پاراستی بۆ دابینکەرێ پشکنینێ دهێتە ناردن و د مێژووا ناڤخۆ یا ئەپی دا تومار نابەت.',
+    'screeningConsentTitle': 'تو ب پشکنینا وێنەیێ ڕازیتی؟',
+    'screeningConsentBody':
+        'وێنەیا پێستێ تە و وردەکاریێن هەلبژارتی یێن نیشانە یان جه بۆ سێرڤەرا SkinAI دهێنە ناردن. سێرڤەر تەنێ وێنە بۆ پشکنینێ بۆ Ivy AI دەنێریت؛ وردەکاریێن زێدە بۆ Ivy AI ناهێنە ناردن. ئەنجام تەنێ خەمڵاندنا پشکنینێیە، نە تشخیص. تەنێ ئەگەر ڕازیتی بەردەوام بە.',
     'analyzeImage': 'شیکارکرنا وێنەی',
     'scanBadInput': 'وێنەی و وردەکارییان پشکەنە و ژ نوو هەول بدە.',
     'mockHistoryNotSupported':
@@ -195,6 +198,37 @@ const translationsBad = <String, Map<String, String>>{
         'دابینکەرێ پشکنینێ سەرقاڵە یان سنوورێ داخوازان گەهشتیە. تکایە پاشتر هەول بدە.',
     'scanServerError':
         'کێشەیەکا سێرڤەری د خزمەتگوزاریا پشکنینێ دا ڕوویدا. تکایە پاشتر هەول بدە.',
+    'aiProviderNotConfigured':
+        'دابینکەرێ AI ڕێک نەخراوە. تکایە پەیوەندی ب پشتهڤانیێ بکە.',
+    'aiProviderAuthFailed':
+        'دابینکەرێ AI ڕەزامەندییێن سێرڤەرێ ڕەت کر. تکایە پەیوەندی ب پشتهڤانیێ بکە.',
+    'aiProviderQuotaExceeded':
+        'دابینکەرێ AI سەرقاڵە یان سنوورێ داخوازان گەهشتیە. تکایە پاشتر هەول بدە.',
+    'aiProviderTimeout':
+        'دابینکەرێ AI د دەمێ پێویست دا بەرسڤ نەدا. تکایە ژ نوو هەول بدە.',
+    'aiProviderUnavailable':
+        'دابینکەرێ AI ب شێوەیەکێ کاتی بەردەست نینە. تکایە پاشتر هەول بدە.',
+    'aiProviderBadRequest':
+        'دابینکەرێ AI نەشییا ئەم داخوازە وەربگریت. وێنە یان دەقێ پرسیارێ پشکەنە و ژ نوو هەول بدە.',
+    'aiProviderNetwork':
+        'نەشییا پەیوەندی ب دابینکەرێ AI بهێت. پەیوەندیا ئینتەرنێتا خۆ پشکەنە و ژ نوو هەول بدە.',
+    'skinchatGeneralMode':
+        'بەرسڤێن گشتی یێن چاڤدێریا پێستی ب Google Gemini دهێنە دروستکرن. تەنێ دەقێ پرسیارا نووسینا نوکە دهێتە ناردن؛ SkinAI وێنە، ئەنجامێ سکانێ، تشخیص، زانیاریێن پڕۆفایلێ یان داتایێن کەسی یێن دی نانێریت. زانیاریێن کەسی ل پرسیارا خۆ مەنووسە.',
+    'skinchatGeminiConsentTitle':
+        'تو ڕازیتی Google Gemini پرسیارا تە پرۆسە بکەت؟',
+    'skinchatGeminiConsentBody':
+        'تەنێ دەقێ پرسیارا تە بۆ Google Gemini دهێتە ناردن بۆ بەرسڤەکا گشتی یا فێرکاری. SkinAI وێنە، ئەنجامێ سکانێ، تشخیص، زانیاریێن پڕۆفایلێ یان داتایێن کەسی یێن دی نانێریت. ناڤ یان زانیاریێن کەسی ل پرسیارا خۆ مەنووسە. پرسیارێن تشخیص و فریاکەفتن ل ناڤخۆدا ب بەرسڤێن پاراستنێ دهێنە بەرسڤدان. تەنێ ئەگەر ڕازیتی بەردەوام بە.',
+    'skinchatGeminiConsentAccept': 'ڕێگە بدە و بەردەوام بە',
+    'skinchatGeminiConsentDecline': 'نوکە نە',
+    'skinchatGeminiConsentDeclined':
+        'چ نامە نەهاتیە ناردن. دەتوانی گفتوگۆیێن پاشەکەفتکری ببینی؛ ئەگەر بتەڤێ دواتر ل ڕێکخستنێن ڕێگە ب Gemini بدە.',
+    'skinchatGeminiConsentSaveFailed':
+        'ڕەزامەندی نەهاتیە پاشەکەفتکرن، لەورا چ نامە نەهاتیە ناردن. ژ نوو هەول بدە.',
+    'skinchatGeminiConsentSetting': 'ڕەزامەندیا SkinChat بۆ Google Gemini',
+    'skinchatGeminiConsentAllowed':
+        'ڕێگەپێدراوە. بۆ هەڵوەشاندنەوە، سویچەکە بکوژێنەوە؛ پێش ناردنا نامەیا دی دووبارە ڕەزامەندی دهێتە داواکرن.',
+    'skinchatGeminiConsentRevoked':
+        'ڕێگەپێدراو نینە. گفتوگۆیێن پاشەکەفتکری بەردەستن؛ پێش ناردن ڕەزامەندی دهێتە داواکرنەوە.',
     'historyConsent': 'مێژووا شیکارکرنێ ل ڤی ئامێری پاشەکەفت بکە',
     'historyConsentDetail':
         'ئەنجام، کورتە و دەما شیکارکرنێ دهێنە پاشەکەفتکرن؛ وێنە نە.',
@@ -209,6 +243,8 @@ const translationsBad = <String, Map<String, String>>{
         'ئەنجام و وردەکارییێن سکانێ د هەژمارا تە دا دهێنە پاشەکەفتکرن. وێنە تنێ دەمێ تو ب جوداهی هەلبژێری دهێتە پاراستن.',
     'accountImageConsentBody':
         'ئەنجام و وردەکارییێن سکانێ، ب وێنەیا سەرەکی یا تە هەلبژارتی، د هەژمارا تە دا دهێنە پاشەکەفتکرن. وێنە تایبەتە و بۆ گشتی نینە.',
+    'medicalAssessmentStorageConsentBody':
+        'بەرسڤێن هەلسەنگاندنێ، ئەنجامێ سکانێ، وێنەیا سەرەکی یا پێستێ و هەر وێنەیەکا دەرمانی یان ڕاپۆرتەکا تە هاوپێچکری وەک کۆپیەکا شفرەکری د هەژمارا پشتڕاستکری یا تە دا بۆ داهۆ دهێنە پاراستن. تو دکاری بەرێ ناردنێ پاراستنێ ناچالاک بکەی.',
     'analyzeWithoutSaving': 'بێ پاشەکەفتکرنا د هەژمارێ دا شیکارکرنێ بکە',
     'consentAndAnalyze': 'ڕەزامەندیێ بدە و شیکارکرنێ بکە',
     'imageStorageUnavailable':
@@ -1080,6 +1116,8 @@ const translationsBad = <String, Map<String, String>>{
     'medicationAnalysis': 'زانیاریێن دەرمانی',
     'medicationSafetyWarning':
         'بێ ڕەزامەندیا دکتۆری چ دەرمانەکێ دەست پێ مەکە، مەگوهۆڕە یان مەوەستینە.',
+    'medicationInformationDisclaimer':
+        'تەنێ زانیاریا گشتی یا دەرمانانە. جهێ ڕاوێژا دکتۆری تە یان دەرمانساز ناگرت.',
     'potentialBenefits': 'سوودێن ئەگەری (ژ لیبێلا سەرچاوەی)',
     'potentialRisks': 'مەترسی و زیانێن ئەگەری',
     'medicationName': 'ناڤێ سەر پێچانێ',
@@ -1104,6 +1142,9 @@ const translationsBad = <String, Map<String, String>>{
     'unverified': 'نەهاتیە پشتڕاستکرن',
     'referenceSource': 'سەرچاوە',
     'examinationInterpretation': 'ڕوونکرنا ڕاپۆرتا پزیشکی',
+    'examinationDate': 'رێکا پشکنینێ',
+    'doctorFindings': 'ئەنجامێن دکتۆری',
+    'documentedDiagnosis': 'تشخیسا نڤیسی',
     'examinationRecordDetails': 'وردەکاریێن تۆمارا پشکنینێ',
     'assessmentSummary': 'پوختەیا هەلسەنگاندنا دیاریکری',
     'recordSource': 'سەرچاوەیا تۆمارێ',
@@ -1118,6 +1159,10 @@ const translationsBad = <String, Map<String, String>>{
     'referenceRange': 'مەودایا ئاماژەی',
     'markedAbnormal': 'د ڕاپۆرتێ دا نەئاسایی هاتیە نیشاندان',
     'conclusions': 'ئەنجامێن ڕاپۆرتێ',
+    'recommendedTreatments': 'چارەسەرێن پێشنیارکری',
+    'medicationNames': 'ناڤێن دەرمانان',
+    'followUpInstructions': 'ڕێنماییێن پەیوەندیا دووبارە',
+    'otherReportText': 'دەقێن ڕاپۆرتێ یێن دێ',
     'uncertainty': 'نەدڵنیایی',
     'reassuringFindings': 'تێبینیێن ئارامکەر',
     'concerningFindings': 'تێبینیێن بۆ گفتوگۆ ل گەل دکتۆری',

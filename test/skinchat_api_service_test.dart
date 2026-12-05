@@ -20,6 +20,7 @@ void main() {
       expect(body['content'], 'Why does my skin become dry?');
       expect(body['client_message_id'], 'message-1');
       expect(body['language'], 'en');
+      expect(body['external_processing_consent'], isTrue);
       return _jsonResponse({
         'message': _message('user-message', 'user', body['content'] as String),
         'reply': _message('assistant-message', 'assistant', 'A useful answer.'),
@@ -36,6 +37,7 @@ void main() {
       'Why does my skin become dry?',
       clientMessageId: 'message-1',
       language: 'en',
+      externalProcessingConsent: true,
     );
 
     expect(message.role, 'user');
@@ -92,6 +94,7 @@ void main() {
         'Why does my skin become dry?',
         clientMessageId: 'message-1',
         language: 'en',
+        externalProcessingConsent: true,
       ),
       throwsA(
         isA<SkinChatApiException>().having(
@@ -120,6 +123,7 @@ void main() {
         'How can I care for dry skin?',
         clientMessageId: 'message-1',
         language: 'en',
+        externalProcessingConsent: true,
       );
       fail('Expected the request to time out.');
     } on SkinChatApiException catch (error) {
@@ -129,6 +133,43 @@ void main() {
     } finally {
       client.close();
     }
+  });
+
+  test('provider error category is preserved for localized UI messaging',
+      () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'detail': 'The provider is busy.'}),
+        429,
+        headers: {
+          'content-type': 'application/json',
+          'x-skinai-error-category': 'quota_exceeded',
+        },
+      ),
+    );
+    final service = SkinChatApiService(
+      baseUrl: 'http://localhost:8000',
+      idTokenProvider: () async => 'test-token',
+      client: client,
+    );
+
+    await expectLater(
+      service.sendMessage(
+        'conversation-1',
+        'How can I care for oily skin?',
+        clientMessageId: 'message-1',
+        language: 'en',
+        externalProcessingConsent: true,
+      ),
+      throwsA(
+        isA<SkinChatApiException>().having(
+          (error) => error.errorCategory,
+          'errorCategory',
+          'quota_exceeded',
+        ),
+      ),
+    );
+    client.close();
   });
 }
 

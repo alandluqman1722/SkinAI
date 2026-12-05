@@ -11,10 +11,15 @@ import 'package:skin_ai/skinchat/models/skinchat_models.dart';
 typedef FirebaseIdTokenProvider = Future<String?> Function();
 
 class SkinChatApiException implements Exception {
-  const SkinChatApiException(this.message, {this.statusCode});
+  const SkinChatApiException(
+    this.message, {
+    this.statusCode,
+    this.errorCategory,
+  });
 
   final String message;
   final int? statusCode;
+  final String? errorCategory;
 
   @override
   String toString() => message;
@@ -58,6 +63,7 @@ class SkinChatApiService {
         throw SkinChatApiException(
           _errorMessage(response),
           statusCode: response.statusCode,
+          errorCategory: response.headers['x-skinai-error-category'],
         );
       }
       return response;
@@ -256,6 +262,7 @@ class SkinChatApiService {
     String content, {
     required String clientMessageId,
     required String language,
+    required bool externalProcessingConsent,
   }) async {
     final response = await _request(
       (headers) => _client.post(
@@ -267,6 +274,7 @@ class SkinChatApiService {
           'content': content,
           'client_message_id': clientMessageId,
           'language': language,
+          'external_processing_consent': externalProcessingConsent,
         }),
       ),
     );

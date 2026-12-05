@@ -47,6 +47,42 @@ class IvyAIServiceTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["mock_mode"])
 
+    def test_flutter_web_preflight_allows_bearer_upload_and_exposes_error_category(self):
+        async def request_cors_responses() -> tuple[httpx.Response, httpx.Response]:
+            transport = httpx.ASGITransport(app=skinai_api.app)
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://test",
+            ) as client:
+                preflight = await client.options(
+                    "/analyze",
+                    headers={
+                        "Origin": "http://localhost:5000",
+                        "Access-Control-Request-Method": "POST",
+                        "Access-Control-Request-Headers": (
+                            "authorization,content-type"
+                        ),
+                    },
+                )
+                actual_response = await client.get(
+                    "/health",
+                    headers={"Origin": "http://localhost:5000"},
+                )
+                return preflight, actual_response
+
+        response, actual_response = asyncio.run(request_cors_responses())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.headers["access-control-allow-origin"], "*")
+        self.assertIn(
+            "authorization",
+            response.headers["access-control-allow-headers"].lower(),
+        )
+        self.assertIn(
+            "x-skinai-error-category",
+            actual_response.headers["access-control-expose-headers"].lower(),
+        )
+
     def test_analyze_requires_firebase_authentication(self) -> None:
         async def request_analyze() -> httpx.Response:
             transport = httpx.ASGITransport(app=skinai_api.app)
@@ -158,6 +194,22 @@ class IvyAIServiceTests(unittest.TestCase):
         self.assertEqual(
             response.json()["detail"],
             "Explicit external processing consent is required.",
+        )
+
+    def test_missing_ivy_key_returns_not_configured_category_without_provider_call(self):
+        with patch.dict(
+            "os.environ",
+            {"MOCK_API": "0", "IVYAI_API_KEY": ""},
+        ):
+            response = self._post_analyze(
+                files={"image": ("scan.png", png_image(), "image/png")},
+                data={"external_processing_consent": "true"},
+            )
+
+        self.assertEqual(response.status_code, 503)
+        self.assertEqual(
+            response.headers["x-skinai-error-category"],
+            "not_configured",
         )
 
     def test_missing_image_returns_400(self) -> None:

@@ -3,16 +3,15 @@ from datetime import datetime, timezone
 from io import BytesIO
 from uuid import uuid4
 
-from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
 
+from .configuration import load_backend_environment
 from .firebase_auth import require_firebase_user
-from .firebase_app import PROJECT_ROOT
 from .ivy_ai_provider import IvyAIProvider, validate_ivy_response
 from .medical_ai.safety_policy import classify_skin_analysis
 
-load_dotenv(PROJECT_ROOT / ".env", override=False)
+load_backend_environment()
 
 _MAX_UPLOAD_BYTES = 10 * 1024 * 1024
 _MAX_IMAGE_PIXELS = 40_000_000

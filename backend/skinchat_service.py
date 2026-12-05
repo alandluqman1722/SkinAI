@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from .firebase_app import get_firebase_app
 from .firebase_auth import require_firebase_user
+from .gemini_provider import GeminiProvider
 from .private_image_storage import (
     delete_image,
     image_exists,
@@ -28,7 +29,6 @@ from .skinchat_ai import (
     daily_message_limit,
     policy_response,
     selected_language,
-    skincare_unavailable_response,
 )
 
 router = APIRouter(
@@ -79,6 +79,7 @@ class NewMessage(StrictModel):
     content: str = Field(min_length=1, max_length=4000)
     client_message_id: str | None = Field(default=None, max_length=80)
     language: str | None = Field(default=None, pattern=r"^(en|ar|ku|bad)$")
+    external_processing_consent: bool = False
 
     @field_validator("content")
     @classmethod
@@ -532,6 +533,11 @@ async def send_message(
     request: NewMessage,
     user: dict[str, Any] = Depends(require_firebase_user),
 ) -> dict[str, Any]:
+    if not request.external_processing_consent:
+        raise HTTPException(
+            status_code=403,
+            detail="Explicit Gemini processing consent is required.",
+        )
     uid = user["uid"]
     _check_rate_limit(uid)
     reference, conversation = _conversation(uid, conversation_id)
@@ -618,7 +624,7 @@ async def send_message(
     if category != "skincare":
         answer = policy_response(category, language)
     else:
-        answer = skincare_unavailable_response(language)
+        answer = await GeminiProvider().generate_answer(request.content.strip())
     assistant_id = f"assistant-{client_id}"
     assistant_record = {
         "role": "assistant",

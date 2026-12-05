@@ -7,8 +7,65 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:skin_ai/localization/app_localizations.dart';
+import 'package:skin_ai/localization/locale_helper.dart';
 import 'package:skin_ai/medical_assessment/medical_assessment_api.dart';
 import 'package:skin_ai/medical_assessment/medical_assessment_screen.dart';
+
+MedicalAssessmentResult _assessmentResult({bool medicationReported = true}) {
+  return MedicalAssessmentResult.fromJson({
+    'id': 'assessment-visual-test',
+    'created_at': '2026-11-19T00:00:00Z',
+    'patient_information': {
+      'age': 34,
+      'sex': 'prefer_not_to_say',
+      'symptoms_duration': 'two weeks',
+      'symptoms_details': 'itching',
+      'body_location': 'Face',
+      'allergies': '',
+      'medical_history': '',
+      'pregnancy_or_breastfeeding': 'not_applicable',
+    },
+    'skin_analysis': {
+      'result': 'Possible irritation pattern',
+      'confidence': 0.62,
+      'summary':
+          'A short screening summary followed by a long detail that should remain collapsed.',
+    },
+    'medication': medicationReported
+        ? {
+            'medicine_name': 'Example cream',
+            'confidence': 0.9,
+            'intended_uses': [
+              '${List.filled(15, 'detailed medicine information').join(' ')} END_MARKER',
+            ],
+          }
+        : null,
+    'medication_history': null,
+    'examinations': [],
+    'guidance': {
+      'patient_summary': 'Educational summary',
+      'skin_analysis_context': 'Screening estimate',
+      'medication_explanation': 'Educational medicine explanation.',
+      'examination_explanation': 'No report provided',
+      'reassuring_observations': [],
+      'concerning_observations': [],
+      'missing_information': [],
+      'recommendations': ['Discuss persistent symptoms with a clinician'],
+      'clinician_follow_up': 'Clinician evaluation is appropriate',
+      'urgent_care_guidance': 'Seek urgent care for breathing difficulty',
+      'disclaimer': 'Educational information only',
+    },
+    'safety': {
+      'concern_level': 'low',
+      'referral_required': false,
+      'medication_recommendations_allowed': false,
+      'medication_block_reasons': [],
+    },
+    'original_reports_available': false,
+    'sources': [],
+    'original_files': [],
+  });
+}
 
 void main() {
   testWidgets('assessment screen renders without missing English app keys',
@@ -90,58 +147,6 @@ void main() {
   testWidgets(
       'assessment details start collapsed and medicine warning stays visible',
       (tester) async {
-    final result = MedicalAssessmentResult.fromJson({
-      'id': 'assessment-visual-test',
-      'created_at': '2026-11-19T00:00:00Z',
-      'patient_information': {
-        'age': 34,
-        'sex': 'prefer_not_to_say',
-        'symptoms_duration': 'two weeks',
-        'symptoms_details': 'itching',
-        'body_location': 'Face',
-        'allergies': '',
-        'medical_history': '',
-        'pregnancy_or_breastfeeding': 'not_applicable',
-      },
-      'skin_analysis': {
-        'result': 'Possible irritation pattern',
-        'confidence': 0.62,
-        'summary':
-            'A short screening summary followed by a long detail that should remain collapsed.',
-      },
-      'medication': {
-        'medicine_name': 'Example cream',
-        'confidence': 0.9,
-        'intended_uses': [
-          '${List.filled(15, 'detailed medicine information').join(' ')} END_MARKER',
-        ],
-      },
-      'medication_history': null,
-      'examinations': [],
-      'guidance': {
-        'patient_summary': 'Educational summary',
-        'skin_analysis_context': 'Screening estimate',
-        'medication_explanation': 'Educational medicine explanation.',
-        'examination_explanation': 'No report provided',
-        'reassuring_observations': [],
-        'concerning_observations': [],
-        'missing_information': [],
-        'recommendations': ['Discuss persistent symptoms with a clinician'],
-        'clinician_follow_up': 'Clinician evaluation is appropriate',
-        'urgent_care_guidance': 'Seek urgent care for breathing difficulty',
-        'disclaimer': 'Educational information only',
-      },
-      'safety': {
-        'concern_level': 'low',
-        'referral_required': false,
-        'medication_recommendations_allowed': false,
-        'medication_block_reasons': [],
-      },
-      'original_reports_available': false,
-      'sources': [],
-      'original_files': [],
-    });
-
     await tester.pumpWidget(
       MaterialApp(
         locale: const Locale('en'),
@@ -157,13 +162,46 @@ void main() {
           skinFilename: 'skin.png',
           baseUrl: 'https://api.example.test',
           tokenProvider: ({required forceRefresh}) async => 'account-token',
-          initialResult: result,
+          initialResult: _assessmentResult(),
         ),
       ),
     );
     await tester.pumpAndSettle();
 
     expect(find.text('62%'), findsOneWidget);
+    final bannerFinder = find.byKey(
+      const ValueKey('assessment-medication-safety-banner'),
+    );
+    await tester.scrollUntilVisible(
+      bannerFinder,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final banner = tester.widget<Container>(bannerFinder);
+    final colorScheme = Theme.of(tester.element(bannerFinder)).colorScheme;
+    expect(
+      (banner.decoration! as BoxDecoration).color,
+      colorScheme.errorContainer,
+    );
+    expect(
+      find.descendant(
+        of: bannerFinder,
+        matching: find.byIcon(Icons.warning_amber_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'This is a screening prediction, not a confirmed medical diagnosis.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'General medication information only. It does not replace advice from your doctor or pharmacist.',
+      ),
+      findsOneWidget,
+    );
 
     final medicationDetails = find.byKey(
       const ValueKey('assessment-medication-details'),
@@ -196,6 +234,106 @@ void main() {
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('no medication uses a neutral banner and medication disclaimer',
+      (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        supportedLocales: const [Locale('en')],
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        home: MedicalAssessmentScreen(
+          skinImage: Uint8List.fromList([1, 2, 3]),
+          skinFilename: 'skin.png',
+          baseUrl: 'https://api.example.test',
+          tokenProvider: ({required forceRefresh}) async => 'account-token',
+          initialResult: _assessmentResult(medicationReported: false),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final bannerFinder = find.byKey(
+      const ValueKey('assessment-medication-safety-banner'),
+    );
+    await tester.scrollUntilVisible(
+      bannerFinder,
+      300,
+      scrollable: find.byType(Scrollable).first,
+    );
+    final banner = tester.widget<Container>(bannerFinder);
+    final colorScheme = Theme.of(tester.element(bannerFinder)).colorScheme;
+    expect(
+      (banner.decoration! as BoxDecoration).color,
+      colorScheme.surfaceContainerHighest,
+    );
+    expect(
+      find.descendant(
+        of: bannerFinder,
+        matching: find.byIcon(Icons.info_outline_rounded),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('No current medication was reported.'), findsOneWidget);
+    expect(
+      find.text(
+        "Do not start, change, or stop any medication without your doctor's approval.",
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'This is a screening prediction, not a confirmed medical diagnosis.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        'General medication information only. It does not replace advice from your doctor or pharmacist.',
+      ),
+      findsOneWidget,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  test('medication guidance is localized for English and RTL languages', () {
+    const disclaimer =
+        'General medication information only. It does not replace advice from your doctor or pharmacist.';
+    expect(
+      AppLocalizations.forLanguageCode('en').text(
+        'medicationInformationDisclaimer',
+        domain: 'medical_assessment',
+      ),
+      disclaimer,
+    );
+    expect(
+      AppLocalizations.forLanguageCode('ar').text(
+        'medicationInformationDisclaimer',
+        domain: 'medical_assessment',
+      ),
+      'معلومات عامة عن الأدوية فقط. لا تُغني عن نصيحة طبيبك أو الصيدلي.',
+    );
+    expect(
+      AppLocalizations.forLanguageCode('ku').text(
+        'medicationInformationDisclaimer',
+        domain: 'medical_assessment',
+      ),
+      'تەنها زانیاریی گشتیی دەرمانە. جێگای ڕاوێژی پزیشک یان دەرمانساز ناگرێتەوە.',
+    );
+    expect(
+      LocaleHelper.directionFor(const Locale('ar')),
+      TextDirection.rtl,
+    );
+    expect(
+      LocaleHelper.directionFor(const Locale('ku')),
+      TextDirection.rtl,
+    );
   });
 
   test('assessment API sends consent, bearer token, and all attachments',

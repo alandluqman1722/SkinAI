@@ -180,6 +180,9 @@ const translationsEn = <String, Map<String, String>>{
     'sensitiveImageTitle': 'Sensitive image privacy',
     'sensitiveImageBody':
         'Your photo is sent securely to the screening provider and is not included in local scan history.',
+    'screeningConsentTitle': 'Allow image screening?',
+    'screeningConsentBody':
+        'Your selected skin image and optional symptom or location details are sent to the SkinAI server. The server forwards only the image to Ivy AI for screening; optional details are not sent to Ivy AI. The result is a screening estimate, not a diagnosis. Continue only if you agree.',
     'analyzeImage': 'Analyze image',
     'scanBadInput': 'Check the selected image and details, then try again.',
     'mockHistoryNotSupported':
@@ -194,6 +197,37 @@ const translationsEn = <String, Map<String, String>>{
         'The screening provider is busy or its request quota has been reached. Try again later.',
     'scanServerError':
         'The screening service encountered a server error. Please try again later.',
+    'aiProviderNotConfigured':
+        'The AI provider is not configured. Please contact support.',
+    'aiProviderAuthFailed':
+        'The AI provider rejected its server credentials. Please contact support.',
+    'aiProviderQuotaExceeded':
+        'The AI provider is busy or its request quota has been reached. Try again later.',
+    'aiProviderTimeout':
+        'The AI provider did not respond in time. Please try again.',
+    'aiProviderUnavailable':
+        'The AI provider is temporarily unavailable. Please try again later.',
+    'aiProviderBadRequest':
+        'The AI provider could not accept this request. Check the image or wording and retry.',
+    'aiProviderNetwork':
+        'The AI provider could not be reached. Check your internet connection and retry.',
+    'skinchatGeneralMode':
+        'General skincare answers use Google Gemini. Only your current typed question is sent; SkinAI does not add images, scan results, diagnoses, profile details, or other personal data. Do not include personal information.',
+    'skinchatGeminiConsentTitle':
+        'Allow Google Gemini to process your question?',
+    'skinchatGeminiConsentBody':
+        'Only the text of the question you type is sent to Google Gemini for a general educational reply. SkinAI does not add images, scan results, diagnoses, profile details, or other personal data. Do not include names or personal information in your question. Diagnosis and emergency questions receive local safety replies. Continue only if you agree.',
+    'skinchatGeminiConsentAccept': 'Allow and continue',
+    'skinchatGeminiConsentDecline': 'Not now',
+    'skinchatGeminiConsentDeclined':
+        'No message was sent. You can still view saved conversations; allow Gemini later in Settings if you choose.',
+    'skinchatGeminiConsentSaveFailed':
+        'Consent could not be saved, so no message was sent. Please try again.',
+    'skinchatGeminiConsentSetting': 'Google Gemini SkinChat consent',
+    'skinchatGeminiConsentAllowed':
+        'Allowed. Turn this off to revoke; consent will be requested again before sending.',
+    'skinchatGeminiConsentRevoked':
+        'Not allowed. Saved conversations remain available; consent will be requested before sending.',
     'historyConsent': 'Save analysis history on this device',
     'historyConsentDetail':
         'The result, summary, and timestamp are stored. The image is not saved.',
@@ -208,6 +242,8 @@ const translationsEn = <String, Map<String, String>>{
         'Your scan result and details will be saved to your account. The image is not stored unless you separately enable original-image storage.',
     'accountImageConsentBody':
         'Your scan result and details, as well as the original image you selected, will be saved to your account. The image is stored privately and is not publicly accessible.',
+    'medicalAssessmentStorageConsentBody':
+        'Your assessment answers, scan result, original skin image, and any medication images or reports you attach will be saved as an encrypted copy to your authenticated account for later reference. You can turn off storage before submitting.',
     'analyzeWithoutSaving': 'Analyze without account storage',
     'consentAndAnalyze': 'Consent and analyze',
     'imageStorageUnavailable':
@@ -1080,6 +1116,8 @@ const translationsEn = <String, Map<String, String>>{
     'medicationAnalysis': 'Medication information',
     'medicationSafetyWarning':
         "Do not start, change, or stop any medication without your doctor's approval.",
+    'medicationInformationDisclaimer':
+        'General medication information only. It does not replace advice from your doctor or pharmacist.',
     'potentialBenefits': 'Potential benefits (from the cited label)',
     'potentialRisks': 'Potential risks and disadvantages',
     'medicationName': 'Name on package',
@@ -1104,6 +1142,9 @@ const translationsEn = <String, Map<String, String>>{
     'unverified': 'Not verified',
     'referenceSource': 'Source',
     'examinationInterpretation': 'Medical report interpretation',
+    'examinationDate': 'Examination date',
+    'doctorFindings': 'Doctor findings',
+    'documentedDiagnosis': 'Documented diagnosis',
     'examinationRecordDetails': 'Examination record details',
     'assessmentSummary': 'Deterministic assessment summary',
     'recordSource': 'Record source',
@@ -1117,6 +1158,10 @@ const translationsEn = <String, Map<String, String>>{
     'referenceRange': 'Reference range',
     'markedAbnormal': 'Flagged abnormal in report',
     'conclusions': 'Report conclusions',
+    'recommendedTreatments': 'Recommended treatments',
+    'medicationNames': 'Medication names',
+    'followUpInstructions': 'Follow-up instructions',
+    'otherReportText': 'Other report text',
     'uncertainty': 'Uncertainty',
     'reassuringFindings': 'Potentially reassuring observations',
     'concerningFindings': 'Observations to discuss with a clinician',

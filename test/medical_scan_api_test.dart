@@ -8,7 +8,7 @@ import 'package:skin_ai/medical_scan_api.dart';
 import 'package:skin_ai/main.dart';
 
 void main() {
-  test('scan analysis sends the Firebase bearer token and save consent',
+  test('scan analysis sends the Firebase token and processing consent',
       () async {
     final client = MockClient((request) async {
       expect(request.headers['Authorization'], 'Bearer firebase-id-token');
@@ -16,6 +16,8 @@ void main() {
         request.headers['content-type'],
         startsWith('multipart/form-data; boundary='),
       );
+      expect(request.body, contains('name="external_processing_consent"'));
+      expect(request.body, contains('\r\n\r\ntrue\r\n'));
       expect(request.body, contains('name="save_history"'));
       expect(request.body, contains('\r\n\r\ntrue\r\n'));
       expect(request.body, isNot(contains('name="image_storage_consent"')));
@@ -36,10 +38,66 @@ void main() {
       Uint8List.fromList([1, 2, 3]),
       'scan.jpg',
       idToken: 'firebase-id-token',
+      externalProcessingConsent: true,
       saveHistory: true,
       client: client,
     );
     expect(result.scanId, 'scan-1');
+    client.close();
+  });
+
+  test('scan analysis rejects missing external-processing consent', () async {
+    final client = MockClient((_) async {
+      fail('A request must not be sent without consent.');
+    });
+
+    await expectLater(
+      SkinApi.analyze(
+        'https://api.example.test',
+        Uint8List.fromList([1, 2, 3]),
+        'scan.jpg',
+        idToken: 'firebase-id-token',
+        externalProcessingConsent: false,
+        client: client,
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.statusCode,
+          'statusCode',
+          403,
+        ),
+      ),
+    );
+    client.close();
+  });
+
+  test('scan provider error category is preserved for localized messaging',
+      () async {
+    final client = MockClient(
+      (_) async => http.Response(
+        jsonEncode({'detail': 'Provider credentials were rejected.'}),
+        503,
+        headers: {'x-skinai-error-category': 'auth_failed'},
+      ),
+    );
+
+    await expectLater(
+      SkinApi.analyze(
+        'https://api.example.test',
+        Uint8List.fromList([1, 2, 3]),
+        'scan.jpg',
+        idToken: 'firebase-id-token',
+        externalProcessingConsent: true,
+        client: client,
+      ),
+      throwsA(
+        isA<ApiException>().having(
+          (error) => error.errorCategory,
+          'errorCategory',
+          'auth_failed',
+        ),
+      ),
+    );
     client.close();
   });
 
@@ -80,8 +138,7 @@ void main() {
     client.close();
   });
 
-  test('reports backend-managed private image storage as configured',
-      () async {
+  test('reports backend-managed private image storage as configured', () async {
     final client = MockClient((request) async {
       expect(request.url.path, '/medical/integrations/status');
       return http.Response(

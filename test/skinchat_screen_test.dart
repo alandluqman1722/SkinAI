@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,14 +6,18 @@ import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:skin_ai/main.dart';
 import 'package:skin_ai/skinchat/screens/skinchat_screen.dart';
 import 'package:skin_ai/skinchat/models/skinchat_models.dart';
 import 'package:skin_ai/skinchat/services/skinchat_api_service.dart';
 
 void main() {
-  testWidgets('general questions send and show a reply without an image',
+  testWidgets('first message requires consent and decline sends nothing',
       (tester) async {
-    final replyCompleter = Completer<http.Response>();
+    var consentGranted = false;
+    var consentWrites = 0;
+    var messageRequests = 0;
     final client = MockClient((request) async {
       if (request.url.path == '/api/skinchat/conversations' &&
           request.method == 'GET') {
@@ -35,7 +38,18 @@ void main() {
       if (request.url.path.endsWith('/messages') && request.method == 'POST') {
         final body = jsonDecode(request.body) as Map<String, dynamic>;
         expect(body['content'], 'Why does my skin become dry?');
-        return replyCompleter.future;
+        expect(body['external_processing_consent'], isTrue);
+        expect(
+          body.keys.toSet(),
+          {
+            'content',
+            'client_message_id',
+            'language',
+            'external_processing_consent',
+          },
+        );
+        messageRequests++;
+        return _jsonResponse({});
       }
       return http.Response('', 404);
     });
@@ -50,6 +64,11 @@ void main() {
         home: SkinChatScreen(
           baseUrl: 'http://localhost:8000',
           languageCode: 'en',
+          geminiConsentReader: () => consentGranted,
+          onGeminiConsentChanged: (value) async {
+            consentGranted = value;
+            consentWrites++;
+          },
           api: api,
         ),
       ),
@@ -59,7 +78,7 @@ void main() {
     final textField = tester.widget<TextField>(find.byType(TextField));
     expect(textField.enabled, isTrue);
     expect(
-      find.textContaining('General skincare answers are unavailable right now.'),
+      find.textContaining('General skincare answers use Google Gemini.'),
       findsOneWidget,
     );
     await tester.enterText(
@@ -67,38 +86,237 @@ void main() {
       'Why does my skin become dry?',
     );
     await tester.tap(find.byTooltip('Send message'));
-    await tester.pump();
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Allow Google Gemini to process your question?'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Only the text of the question you type is sent to Google Gemini',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+    expect(messageRequests, 0);
+    expect(consentGranted, isFalse);
+    expect(
+      find.text(
+        'No message was sent. You can still view saved conversations; allow Gemini later in Settings if you choose.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester.widget<TextField>(find.byType(TextField)).controller!.text,
+      'Why does my skin become dry?',
+    );
+    expect(consentWrites, 0);
+    expect(messageRequests, 0);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    client.close();
+  });
 
-    expect(find.text('Why does my skin become dry?'), findsOneWidget);
-    expect(find.text('SkinChat is responding…'), findsOneWidget);
-    replyCompleter.complete(
-      _jsonResponse({
-        'message': {
-          'message_id': 'user-message-1',
-          'role': 'user',
-          'content': 'Why does my skin become dry?',
-          'language': 'en',
-          'created_at': '2026-11-16T10:00:01Z',
-        },
-        'reply': {
-          'message_id': 'assistant-message-1',
-          'role': 'assistant',
-          'content': 'Dryness can have several causes.',
-          'language': 'en',
-          'created_at': '2026-11-16T10:00:02Z',
-        },
-      }),
+  testWidgets('accepting first-message consent sends the pending message once',
+      (tester) async {
+    var consentGranted = false;
+    var consentWrites = 0;
+    var messageRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/skinchat/conversations' &&
+          request.method == 'GET') {
+        return _jsonResponse([]);
+      }
+      if (request.url.path == '/api/skinchat/conversations' &&
+          request.method == 'POST') {
+        return _jsonResponse({
+          'conversation_id': 'conversation-1',
+          'created_at': '2026-11-16T10:00:00Z',
+          'updated_at': '2026-11-16T10:00:00Z',
+          'image_available': false,
+        });
+      }
+      if (request.url.path.endsWith('/messages') && request.method == 'GET') {
+        return _jsonResponse({'messages': [], 'next_before': null});
+      }
+      if (request.url.path.endsWith('/messages') && request.method == 'POST') {
+        final body = jsonDecode(request.body) as Map<String, dynamic>;
+        expect(body['content'], 'Why does my skin become dry?');
+        expect(body['external_processing_consent'], isTrue);
+        expect(
+          body.keys.toSet(),
+          {
+            'content',
+            'client_message_id',
+            'language',
+            'external_processing_consent',
+          },
+        );
+        messageRequests++;
+        return _jsonResponse({
+          'message': {
+            'message_id': 'user-message-1',
+            'role': 'user',
+            'content': 'Why does my skin become dry?',
+            'language': 'en',
+            'created_at': '2026-11-16T10:00:01Z',
+          },
+          'reply': {
+            'message_id': 'assistant-message-1',
+            'role': 'assistant',
+            'content': 'Dryness can have several causes.',
+            'language': 'en',
+            'created_at': '2026-11-16T10:00:02Z',
+          },
+        });
+      }
+      return http.Response('', 404);
+    });
+    final api = SkinChatApiService(
+      baseUrl: 'http://localhost:8000',
+      idTokenProvider: () async => 'test-token',
+      client: client,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SkinChatScreen(
+          baseUrl: 'http://localhost:8000',
+          languageCode: 'en',
+          geminiConsentReader: () => consentGranted,
+          onGeminiConsentChanged: (value) async {
+            consentGranted = value;
+            consentWrites++;
+          },
+          api: api,
+        ),
+      ),
     );
     await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField),
+      'Why does my skin become dry?',
+    );
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Allow Google Gemini to process your question?'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Allow and continue'));
+    await tester.pumpAndSettle();
 
+    expect(consentGranted, isTrue);
+    expect(consentWrites, 1);
+    expect(find.text('Why does my skin become dry?'), findsOneWidget);
+    expect(messageRequests, 1);
     expect(find.text('Dryness can have several causes.'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox.shrink());
     client.close();
   });
 
+  testWidgets('revoking Gemini consent in Settings prompts again before send',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({
+      'skinchat_gemini_processing_consent': true,
+    });
+    final controller = AppController();
+    await controller.init();
+    var messageRequests = 0;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/skinchat/conversations' &&
+          request.method == 'GET') {
+        return _jsonResponse([]);
+      }
+      if (request.url.path == '/api/skinchat/conversations' &&
+          request.method == 'POST') {
+        return _jsonResponse({
+          'conversation_id': 'conversation-1',
+          'created_at': '2026-11-16T10:00:00Z',
+          'updated_at': '2026-11-16T10:00:00Z',
+          'image_available': false,
+        });
+      }
+      if (request.url.path.endsWith('/messages') && request.method == 'GET') {
+        return _jsonResponse({'messages': [], 'next_before': null});
+      }
+      if (request.url.path.endsWith('/messages') && request.method == 'POST') {
+        messageRequests++;
+        return _jsonResponse({});
+      }
+      return http.Response('', 404);
+    });
+    final api = SkinChatApiService(
+      baseUrl: 'http://localhost:8000',
+      idTokenProvider: () async => 'test-token',
+      client: client,
+    );
+
+    await tester.pumpWidget(
+      AppScope(
+        controller: controller,
+        child: MaterialApp(
+          home: Scaffold(
+            body: SettingsScreen(onLogout: () async {}),
+          ),
+        ),
+      ),
+    );
+    final consentSetting = find.byKey(
+      const ValueKey('settings-skinchat-gemini-consent'),
+    );
+    await tester.drag(find.byType(ListView).first, const Offset(0, -1500));
+    await tester.pumpAndSettle();
+    final consentSwitch = find.descendant(
+      of: consentSetting,
+      matching: find.byType(Switch),
+    );
+    expect(tester.widget<Switch>(consentSwitch).value, isTrue);
+    await tester.tap(consentSwitch);
+    await tester.pumpAndSettle();
+
+    expect(controller.geminiProcessingConsentGranted, isFalse);
+    expect(
+      (await SharedPreferences.getInstance())
+          .getBool('skinchat_gemini_processing_consent'),
+      isFalse,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SkinChatScreen(
+          baseUrl: 'http://localhost:8000',
+          languageCode: 'en',
+          geminiConsentReader: () => controller.geminiProcessingConsentGranted,
+          onGeminiConsentChanged: controller.setGeminiProcessingConsent,
+          api: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byType(TextField),
+      'How can I care for oily skin?',
+    );
+    await tester.tap(find.byTooltip('Send message'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Allow Google Gemini to process your question?'),
+      findsOneWidget,
+    );
+    expect(messageRequests, 0);
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    client.close();
+    controller.dispose();
+  });
+
   testWidgets('failed message retry reuses the pending message',
       (tester) async {
+    var consentGranted = false;
     final messageIds = <String>[];
     var sendAttempts = 0;
     final client = MockClient((request) async {
@@ -123,9 +341,13 @@ void main() {
         messageIds.add(body['client_message_id'] as String);
         sendAttempts++;
         if (sendAttempts == 1) {
-          return _jsonResponse(
-            {'detail': 'The provider is temporarily unavailable.'},
-            statusCode: 503,
+          return http.Response(
+            jsonEncode({'detail': 'The provider is busy.'}),
+            429,
+            headers: {
+              'content-type': 'application/json',
+              'x-skinai-error-category': 'quota_exceeded',
+            },
           );
         }
         return _jsonResponse({
@@ -158,6 +380,10 @@ void main() {
         home: SkinChatScreen(
           baseUrl: 'http://localhost:8000',
           languageCode: 'en',
+          geminiConsentReader: () => consentGranted,
+          onGeminiConsentChanged: (value) async {
+            consentGranted = value;
+          },
           api: api,
         ),
       ),
@@ -169,8 +395,16 @@ void main() {
     );
     await tester.tap(find.byTooltip('Send message'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Allow and continue'));
+    await tester.pumpAndSettle();
 
     expect(find.text('Try again'), findsOneWidget);
+    expect(
+      find.text(
+        'The AI provider is busy or its request quota has been reached. Try again later.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('Why does my skin become dry?'), findsOneWidget);
     await tester.tap(find.text('Try again'));
     await tester.pumpAndSettle();
@@ -236,6 +470,8 @@ void main() {
         home: SkinChatScreen(
           baseUrl: 'http://localhost:8000',
           languageCode: 'en',
+          geminiConsentReader: _noGeminiConsent,
+          onGeminiConsentChanged: _ignoreGeminiConsent,
           scanContext: scanContext,
           scanImageBytes: imageBytes,
           api: api,
@@ -286,6 +522,8 @@ void main() {
         home: SkinChatScreen(
           baseUrl: 'http://localhost:8000',
           languageCode: 'en',
+          geminiConsentReader: _noGeminiConsent,
+          onGeminiConsentChanged: _ignoreGeminiConsent,
           api: api,
         ),
       ),
@@ -311,6 +549,60 @@ void main() {
     client.close();
   });
 
+  testWidgets('history navigation opens the selected SkinChat conversation',
+      (tester) async {
+    String? openedConversationPath;
+    final client = MockClient((request) async {
+      if (request.url.path == '/api/skinchat/conversations' &&
+          request.method == 'GET') {
+        return _jsonResponse([
+          {
+            'conversation_id': 'conversation-1',
+            'created_at': '2026-11-16T10:00:00Z',
+            'updated_at': '2026-11-16T10:00:00Z',
+            'image_available': false,
+          },
+          {
+            'conversation_id': 'conversation-2',
+            'created_at': '2026-11-16T11:00:00Z',
+            'updated_at': '2026-11-16T11:00:00Z',
+            'image_available': false,
+          },
+        ]);
+      }
+      if (request.url.path.endsWith('/conversation-2/messages')) {
+        openedConversationPath = request.url.path;
+        return _jsonResponse({'messages': [], 'next_before': null});
+      }
+      return http.Response('', 404);
+    });
+    final api = SkinChatApiService(
+      baseUrl: 'http://localhost:8000',
+      idTokenProvider: () async => 'test-token',
+      client: client,
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: SkinChatScreen(
+          baseUrl: 'http://localhost:8000',
+          languageCode: 'en',
+          geminiConsentReader: _noGeminiConsent,
+          onGeminiConsentChanged: _ignoreGeminiConsent,
+          initialConversationId: 'conversation-2',
+          api: api,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(openedConversationPath,
+        '/api/skinchat/conversations/conversation-2/messages');
+    expect(tester.takeException(), isNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    client.close();
+  });
+
   testWidgets('SkinChat bubbles and controls remain usable in Kurdish RTL',
       (tester) async {
     _setViewport(tester, const Size(320, 568));
@@ -332,6 +624,8 @@ void main() {
           child: SkinChatScreen(
             baseUrl: 'http://localhost:8000',
             languageCode: 'ku',
+            geminiConsentReader: _noGeminiConsent,
+            onGeminiConsentChanged: _ignoreGeminiConsent,
             api: api,
           ),
         ),
@@ -387,6 +681,8 @@ Arrange a clinician review if the symptoms persist or worsen.
         home: SkinChatScreen(
           baseUrl: 'http://localhost:8000',
           languageCode: 'en',
+          geminiConsentReader: _noGeminiConsent,
+          onGeminiConsentChanged: _ignoreGeminiConsent,
           scanContext: scanContext,
           api: api,
         ),
@@ -486,6 +782,8 @@ Arrange a clinician review if the symptoms persist or worsen.
             key: const ValueKey('responsive-skinchat'),
             baseUrl: 'http://localhost:8000',
             languageCode: 'en',
+            geminiConsentReader: _noGeminiConsent,
+            onGeminiConsentChanged: _ignoreGeminiConsent,
             scanContext: scanContext,
             api: api,
           ),
@@ -519,6 +817,8 @@ Arrange a clinician review if the symptoms persist or worsen.
                     key: const ValueKey('responsive-skinchat'),
                     baseUrl: 'http://localhost:8000',
                     languageCode: language,
+                    geminiConsentReader: _noGeminiConsent,
+                    onGeminiConsentChanged: _ignoreGeminiConsent,
                     scanContext: scanContext,
                     api: api,
                   ),
@@ -554,6 +854,10 @@ Arrange a clinician review if the symptoms persist or worsen.
     client.close();
   });
 }
+
+bool _noGeminiConsent() => false;
+
+Future<void> _ignoreGeminiConsent(bool _) async {}
 
 SkinChatScanContext _scanContext(String summary) => SkinChatScanContext(
       scanId: 'scan-expanded',

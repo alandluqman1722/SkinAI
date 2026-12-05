@@ -22,7 +22,7 @@ class FirebaseAppInitializationTests(unittest.TestCase):
                 },
                 clear=True,
             ),
-            patch.object(firebase_app, "load_dotenv"),
+            patch.object(firebase_app, "load_backend_environment"),
         ):
             with self.assertRaisesRegex(
                 RuntimeError,
@@ -44,7 +44,7 @@ class FirebaseAppInitializationTests(unittest.TestCase):
                     },
                     clear=True,
                 ),
-                patch.object(firebase_app, "load_dotenv"),
+                patch.object(firebase_app, "load_backend_environment"),
                 patch.object(firebase_admin, "initialize_app") as initialize,
             ):
                 with self.assertRaisesRegex(RuntimeError, "was not found"):
@@ -65,7 +65,7 @@ class FirebaseAppInitializationTests(unittest.TestCase):
                     },
                     clear=True,
                 ),
-                patch.object(firebase_app, "load_dotenv"),
+                patch.object(firebase_app, "load_backend_environment"),
                 patch(
                     "firebase_admin.credentials.Certificate",
                     return_value=SimpleNamespace(project_id="other-project"),
@@ -94,7 +94,9 @@ class FirebaseAppInitializationTests(unittest.TestCase):
                     },
                     clear=True,
                 ),
-                patch.object(firebase_app, "load_dotenv") as load_dotenv,
+                patch.object(
+                    firebase_app, "load_backend_environment"
+                ) as load_environment,
                 patch(
                     "firebase_admin.credentials.Certificate",
                     return_value=SimpleNamespace(project_id="skinai-b0465"),
@@ -117,7 +119,7 @@ class FirebaseAppInitializationTests(unittest.TestCase):
         self.assertIs(second, app)
         self.assertEqual(initialize.call_count, 1)
         self.assertEqual(certificate.call_count, 2)
-        self.assertEqual(load_dotenv.call_count, 2)
+        self.assertEqual(load_environment.call_count, 2)
         self.assertEqual(
             initialize.call_args.kwargs["options"],
             {"projectId": "skinai-b0465"},

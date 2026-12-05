@@ -79,7 +79,7 @@ flutter:
 
   assets:
     - assets/icon/logo.png
-    - gemini_generated_video_a4162dd9.mp4
+    - assets/video/intro.mp4
 
 flutter_launcher_icons:
   android: "launcher_icon"

@@ -75,6 +75,22 @@ void main() {
     expect(find.text('Choose from Gallery'), findsOneWidget);
     expect(find.text('Open Camera'), findsOneWidget);
     expect(find.text('Save scan details to my account'), findsOneWidget);
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('history-retention-toggle')),
+          )
+          .value,
+      isTrue,
+    );
+    expect(
+      tester
+          .widget<SwitchListTile>(
+            find.byKey(const ValueKey('account-history-storage-toggle')),
+          )
+          .value,
+      isTrue,
+    );
     await tester.dragUntilVisible(
       find.text('Also store the original image'),
       find.byType(ListView).last,

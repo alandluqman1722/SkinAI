@@ -19,7 +19,7 @@
 - [ ] Enter accurate app name, subtitle, category, age rating answers, copyright, support URL, marketing URL (if any), and review contact.
 - [ ] Publish a public, active privacy-policy URL. The current Settings privacy view is informational text, not a public policy URL (`lib/main.dart:8288-8292`).
 - [ ] Prepare required iPhone and iPad screenshots showing actual functionality; no store screenshots were found in the repository.
-- [ ] Ensure store copy accurately describes screening and medication-reference features. Do not claim diagnosis, treatment, guaranteed accuracy, cures, regulatory clearance, or Gemini use.
+- [ ] Ensure store copy accurately describes screening and medication-reference features. Do not claim diagnosis, treatment, guaranteed accuracy, cures, or regulatory clearance.
 - [ ] Include a visible medical disclaimer in the store description, with legal review and an accurate regulatory-status decision.
 - [ ] Confirm ownership/licensing for all icons, screenshots, images, and video assets.
 
@@ -31,14 +31,16 @@ Apple requires answers to cover the app and integrated third-party partners. Do 
 - [ ] **Purposes:** app functionality, account/authentication, analysis, medication references, storage when consented, support/security. Select only actual purposes.
 - [ ] **Linked to the user:** determine per data type; authenticated Firebase UID/account records and saved assessments are account-linked.
 - [ ] **Tracking:** no ad/analytics SDK was identified in the direct dependency list. Confirm every SDK and answer tracking questions accurately; do not request ATT unless actual tracking requires it.
-- [ ] **Third parties:** disclose Firebase, backend hosting, Ivy AI/ScanSkinAI, and the openFDA/DailyMed data flow as applicable. openFDA receives medication search terms, not skin images.
+- [ ] **Third parties:** disclose Firebase, backend hosting, Ivy AI/ScanSkinAI, Google Gemini, and the openFDA/DailyMed data flow as applicable. Gemini receives only the current typed general-skincare question after consent; it does not receive images, scan results, account/profile details, or prior messages. openFDA receives medication search terms, not skin images.
 - [ ] Publish the App Privacy responses and privacy-policy URL in App Store Connect.
 
 ## Health, AI, and privacy review
 
 - [ ] Confirm whether the product is a regulated medical device in every distribution region. If it is, provide required regulatory evidence and documentation to App Review.
 - [ ] Keep the non-diagnostic limitation and “consult a healthcare professional” message visible in onboarding, results, medication references, and exports.
-- [ ] Confirm that external-processing consent identifies the third-party processor and data shared before each relevant upload. The app currently obtains affirmative consent before medical-assessment submission and the backend enforces it.
+- [ ] Confirm that external-processing consent identifies the third-party processor and data shared before each relevant transfer. The app obtains affirmative consent before medical-assessment submission and the first SkinChat message; the backend enforces both.
+- [ ] Confirm SkinChat consent is stored in local app preferences and can be revoked in Settings. Revocation must block future sends until consent is granted again and must not imply that prior saved conversations are deleted.
+- [ ] Verify Gemini API account tier, data-use, retention, and deletion terms before publication. Do not make unverified claims about Gemini retaining or using submitted text.
 - [ ] Define retention, deletion, and processor deletion commitments. Review the existing `scan_log.jsonl` under an approved privacy/retention process; it was not inspected during this audit because it may contain health data.
 - [ ] Implement a discoverable in-app account-deletion request/flow and delete associated data unless legally retained. A backend administrator-only deletion-request endpoint is not sufficient.
 - [ ] Add a public web deletion resource and include its URL in the app if a web step is required.
@@ -50,7 +52,7 @@ Apple requires answers to cover the app and integrated third-party partners. Do 
 
 - [ ] Provide App Review with a working demo account or approved full-featured demo mode.
 - [ ] Keep production/staging backend and provider services live throughout review.
-- [ ] Add clear review notes describing sign-in, consent, image-analysis, medication-reference sources, saved-record consent, and any feature needing special navigation.
+- [ ] Add clear review notes describing sign-in, SkinChat's text-only Gemini processing and consent, image-analysis, medication-reference sources, saved-record consent, and any feature needing special navigation.
 - [ ] If the app is regulated, attach the required approval/clearance evidence and intended-use documentation.
 - [ ] Provide contact details and respond to reviewer questions.
 

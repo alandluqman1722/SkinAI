@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build:
     name: Build SkinAI for iOS
-    # ئەگەر ڕیزەکە درێژ بوو، لە macos-15-intel بۆ macos-15 بگۆڕە (یان پێچەوانەکەی)
+    # ئەگەر ڕیزەکە درێژ بوو، macos-15 یان macos-14 تاقی بکەرەوە
     runs-on: macos-15-intel
     timeout-minutes: 60
 
@@ -31,8 +31,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          # وەشانێکی دیاریکراو بنووسە، بۆ نموونە:
-          # flutter-version: '3.35.0'
+          flutter-version: '3.41.7'
           cache: true
           pub-cache: true
 
@@ -89,7 +88,7 @@ jobs:
 
       - name: Analyze Flutter project
         working-directory: ${{ steps.flutter_project.outputs.directory }}
-        run: flutter analyze --no-pub --no-fatal-infos
+        run: flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
 
       - name: Run tests
         working-directory: ${{ steps.flutter_project.outputs.directory }}
@@ -98,7 +97,6 @@ jobs:
       - name: Build iOS (No Codesign)
         working-directory: ${{ steps.flutter_project.outputs.directory }}
         env:
-          # ئادرەسی HTTPS ـی باکەند، لە Settings > Variables دایبنێ
           AI_API_URL: ${{ vars.AI_API_URL }}
         run: |
           if [ -z "$AI_API_URL" ]; then

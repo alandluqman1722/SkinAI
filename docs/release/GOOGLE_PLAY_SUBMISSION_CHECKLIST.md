@@ -27,10 +27,12 @@
 - [ ] Confirm the product’s regulatory status and intended use with counsel. Do not claim that SkinAI diagnoses, treats, cures, prevents, or replaces medical care unless the required clearance exists.
 - [ ] Add to the **store description** the required health disclaimer that the app is not a medical device and does not diagnose, treat, cure, or prevent any medical condition, unless regulated-device requirements apply.
 - [ ] Keep “screening estimate, not diagnosis” and “consult a healthcare professional” notices visible in onboarding, skin results, medication references, and exports.
-- [ ] Ensure the privacy policy and Data safety form explain that the user’s skin image is sent through SkinAI’s backend to Ivy AI/ScanSkinAI for analysis; medication names may be sent to openFDA/DailyMed.
-- [ ] Consent to external processing is currently affirmative and checked by the backend before the active assessment upload. Confirm the consent copy remains accurate and localized.
+- [ ] Ensure the privacy policy and Data safety form explain that the user’s skin image is sent through SkinAI’s backend to Ivy AI/ScanSkinAI for analysis; medication names may be sent to openFDA/DailyMed; and, after consent, only the current typed general-skincare question is sent to Google Gemini.
+- [ ] Consent to external processing is affirmative and checked by the backend before assessment uploads and the first SkinChat message. Confirm the consent copy remains accurate and localized.
+- [ ] Confirm the Gemini consent preference is stored locally, visible and revocable in Settings, and that revocation triggers the consent prompt before the next message. Explain that revocation does not delete saved conversation history.
+- [ ] Verify the production Gemini API tier's data-use, retention, and deletion terms before making privacy claims or submitting store disclosures.
 - [ ] Confirm whether the Ivy result summary qualifies as AI-generated content under the current policy definition. If it does, add an in-app report/flag feature and a moderation response process.
-- [ ] Do not state that Gemini powers the app; no Gemini integration exists.
+- [ ] Disclose Google Gemini as the text-only SkinChat processor. Do not imply that images, scan context, account details, or conversation history are sent to Gemini.
 
 ## Privacy, security, and deletion
 

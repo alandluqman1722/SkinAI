@@ -98,11 +98,21 @@ class IvyAIProviderTests(unittest.TestCase):
         self.assertNotIn("test-ivy-key", raised.exception.detail)
 
     def test_invalid_key_and_upstream_statuses_are_sanitized(self):
-        for upstream, expected in ((400, 400), (403, 503), (429, 429), (500, 502)):
+        categories = {
+            400: "bad_request",
+            403: "auth_failed",
+            429: "quota_exceeded",
+            500: "unavailable",
+        }
+        for upstream, expected in ((400, 400), (403, 503), (429, 429), (500, 503)):
             with self.subTest(upstream=upstream):
-                self._assert_http_error(
+                error = self._assert_http_error(
                     httpx.Response(upstream, json={"message": "private provider data"}),
                     expected,
+                )
+                self.assertEqual(
+                    error.headers["X-SkinAI-Error-Category"],
+                    categories[upstream],
                 )
 
     def test_connection_and_read_timeouts_are_distinguished(self):

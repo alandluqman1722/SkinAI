@@ -471,3 +471,18 @@ GitHub > SkinAI > Settings > Secrets and variables > Actions > FIREBASE_CONFIG_J
 
 
 set MOCK_API=0
+
+/////////////////////////////////////////////////////////////////////////////////////////////
+
+
+
+.\backend\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
+
+
+
+flutter clean
+flutter pub get
+flutter run -d chrome --web-port=5000 --dart-define-from-file=firebase.config.json --dart-define=AI_API_URL=http://127.0.0.1:8000
+
+
+/////////////////////////////////////////////////////////////////////////////////////////////

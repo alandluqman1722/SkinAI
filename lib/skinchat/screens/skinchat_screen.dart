@@ -23,7 +23,8 @@ const Map<String, Map<String, String>> _copy = {
     'uploadHint': 'Images are stored privately and are never analyzed by AI.',
     'image': 'Image context',
     'analysis': 'Initial image analysis',
-    'notAnalyzed': 'Images are stored privately and are not analyzed by SkinChat.',
+    'notAnalyzed':
+        'Images are stored privately and are not analyzed by SkinChat.',
     'remove': 'Delete conversation',
     'cancel': 'Cancel',
     'delete': 'Delete',
@@ -32,8 +33,6 @@ const Map<String, Map<String, String>> _copy = {
     'deleteMessageConfirm': 'Delete this message and its paired reply?',
     'emptyHistory': 'No conversations yet.',
     'emptyChat': 'Your conversation will appear here.',
-    'generalMode':
-        'General skincare answers are unavailable right now. Saved conversation history remains available.',
     'scanAttached': 'Attached scan (screening result)',
     'scanId': 'Scan ID',
     'condition': 'Possible pattern',
@@ -83,8 +82,6 @@ const Map<String, Map<String, String>> _copy = {
     'deleteMessageConfirm': 'ئەم نامەیە و وەڵامەکەی بسڕێتەوە؟',
     'emptyHistory': 'هێشتا هیچ گفتوگۆیەک نییە.',
     'emptyChat': 'گفتوگۆکەت لێرە دەردەکەوێت.',
-    'generalMode':
-        'وەڵامی گشتیی چاودێری پێست ئێستا بەردەست نییە. مێژووی گفتوگۆی پاشەکەوتکراو بەردەستە.',
     'scanAttached': 'سکانی پەیوەستکراو (ئەنجامی پشکنین)',
     'scanId': 'ژمارەی سکان',
     'condition': 'شێوازی ئەگەری',
@@ -132,8 +129,6 @@ const Map<String, Map<String, String>> _copy = {
     'deleteMessageConfirm': 'ئەرێ ئەڤ نامە و بەرسڤا وێ ژێببەم؟',
     'emptyHistory': 'هێشتا چ گفتوگۆ نینە.',
     'emptyChat': 'گفتوگۆیا تە ل ڤێرێ دیار دبیت.',
-    'generalMode':
-        'بەرسڤێن گشتی یێن چاڤدێریا پێستی نوکە بەردەست نینن. مێژوویا گفتوگۆیێن پاراستی بەردەستە.',
     'scanAttached': 'سکانێ پەیوەستکری (ئەنجامێ پشکنینێ)',
     'scanId': 'ژمارا سکانێ',
     'condition': 'شێوازا ئەگەری',
@@ -182,8 +177,6 @@ const Map<String, Map<String, String>> _copy = {
     'deleteMessageConfirm': 'هل تريد حذف هذه الرسالة والرد المرتبط بها؟',
     'emptyHistory': 'لا توجد محادثات بعد.',
     'emptyChat': 'ستظهر محادثتك هنا.',
-    'generalMode':
-        'إجابات العناية العامة بالبشرة غير متاحة حاليًا. يظل سجل المحادثة المحفوظ متاحًا.',
     'scanAttached': 'الفحص المرفق (نتيجة أولية)',
     'scanId': 'معرّف الفحص',
     'condition': 'نمط محتمل',
@@ -218,17 +211,23 @@ class SkinChatScreen extends StatefulWidget {
   const SkinChatScreen({
     required this.baseUrl,
     required this.languageCode,
+    required this.geminiConsentReader,
+    required this.onGeminiConsentChanged,
     this.api,
     this.scanContext,
     this.scanImageBytes,
+    this.initialConversationId,
     super.key,
   });
 
   final String baseUrl;
   final String languageCode;
+  final bool Function() geminiConsentReader;
+  final Future<void> Function(bool value) onGeminiConsentChanged;
   final SkinChatApiService? api;
   final SkinChatScanContext? scanContext;
   final Uint8List? scanImageBytes;
+  final String? initialConversationId;
 
   @override
   State<SkinChatScreen> createState() => _SkinChatScreenState();
@@ -252,14 +251,20 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
   bool _loadingOlder = false;
   bool _messageFailed = false;
   bool _scanCardExpanded = false;
+  bool _geminiConsentGranted = false;
+  bool _sendInitiationInProgress = false;
   String? _pendingMessageId;
   String? _pendingMessageContent;
 
   String get _language =>
       _copy.containsKey(widget.languageCode) ? widget.languageCode : 'en';
-  String t(String key) =>
-      _copy[_language]![key] ??
-      AppLocalizations.forLanguageCode(_language).text(key);
+  String t(String key) {
+    final appLocalizations = AppLocalizations.forLanguageCode(_language);
+    if (key == 'generalMode') {
+      return appLocalizations.text('skinchatGeneralMode');
+    }
+    return _copy[_language]![key] ?? appLocalizations.text(key);
+  }
 
   bool get _rtl => _language != 'en';
   SkinChatScanContext? get _activeScanContext =>
@@ -268,6 +273,7 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
   @override
   void initState() {
     super.initState();
+    _geminiConsentGranted = widget.geminiConsentReader();
     _api = widget.api ??
         SkinChatApiService(
           baseUrl: widget.baseUrl,
@@ -292,7 +298,20 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
         _conversations = conversations;
         _loading = false;
       });
-      if (widget.scanContext != null) {
+      if (widget.initialConversationId != null) {
+        final matchingConversation = conversations
+            .where(
+              (conversation) => conversation.id == widget.initialConversationId,
+            )
+            .firstOrNull;
+        if (matchingConversation != null) {
+          await _selectConversation(matchingConversation);
+        } else if (conversations.isNotEmpty) {
+          await _selectConversation(conversations.first);
+        } else {
+          await _startConversation();
+        }
+      } else if (widget.scanContext != null) {
         final matchingConversation = conversations
             .where(
               (conversation) =>
@@ -517,8 +536,59 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
 
   Future<void> _sendMessage([String? suggestion]) async {
     final content = (suggestion ?? _messageController.text).trim();
-    if (content.isEmpty || _sending || _uploading) {
+    if (content.isEmpty ||
+        _sending ||
+        _uploading ||
+        _sendInitiationInProgress) {
       return;
+    }
+    _sendInitiationInProgress = true;
+    try {
+      await _sendMessageWithConsent(content, suggestion);
+    } finally {
+      _sendInitiationInProgress = false;
+    }
+  }
+
+  Future<void> _sendMessageWithConsent(
+    String content,
+    String? suggestion,
+  ) async {
+    final storedConsent = widget.geminiConsentReader();
+    if (_geminiConsentGranted != storedConsent && mounted) {
+      setState(() => _geminiConsentGranted = storedConsent);
+    }
+    if (!storedConsent) {
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(t('skinchatGeminiConsentTitle')),
+          content: Text(t('skinchatGeminiConsentBody')),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text(t('skinchatGeminiConsentDecline')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: Text(t('skinchatGeminiConsentAccept')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (consent != true) {
+        _showError(t('skinchatGeminiConsentDeclined'));
+        return;
+      }
+      try {
+        await widget.onGeminiConsentChanged(true);
+      } on Exception {
+        if (mounted) _showError(t('skinchatGeminiConsentSaveFailed'));
+        return;
+      }
+      if (!mounted) return;
+      setState(() => _geminiConsentGranted = true);
     }
     var conversation = _conversation;
     if (conversation == null) {
@@ -555,6 +625,7 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
         content,
         clientMessageId: clientMessageId,
         language: _language,
+        externalProcessingConsent: true,
       );
       if (!mounted) return;
       setState(() {
@@ -583,10 +654,13 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
           _sending = false;
           _messageFailed = true;
         });
+        final categoryKey = _providerErrorTranslationKey(error.errorCategory);
         _showError(
-          error.statusCode == 408 || error.statusCode == 504
-              ? t('requestTimeout')
-              : error.message,
+          categoryKey != null
+              ? t(categoryKey)
+              : error.statusCode == 408 || error.statusCode == 504
+                  ? t('requestTimeout')
+                  : error.message,
         );
       }
     } on Exception {
@@ -777,6 +851,17 @@ class _SkinChatScreenState extends State<SkinChatScreen> {
       if (mounted) _showError(error.message);
     }
   }
+
+  String? _providerErrorTranslationKey(String? category) => switch (category) {
+        'not_configured' => 'aiProviderNotConfigured',
+        'auth_failed' => 'aiProviderAuthFailed',
+        'quota_exceeded' => 'aiProviderQuotaExceeded',
+        'timeout' => 'aiProviderTimeout',
+        'unavailable' => 'aiProviderUnavailable',
+        'bad_request' => 'aiProviderBadRequest',
+        'network' => 'aiProviderNetwork',
+        _ => null,
+      };
 
   void _showError(String message) {
     ScaffoldMessenger.of(context)

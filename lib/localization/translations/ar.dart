@@ -178,6 +178,9 @@ const translationsAr = <String, Map<String, String>>{
     'sensitiveImageTitle': 'خصوصية الصورة الحساسة',
     'sensitiveImageBody':
         'تُرسل صورتك بأمان إلى مزوّد الفحص ولا تُحفظ ضمن سجل الفحوصات المحلي.',
+    'screeningConsentTitle': 'هل توافق على فحص الصورة؟',
+    'screeningConsentBody':
+        'تُرسل صورة البشرة التي اخترتها وأي تفاصيل اختيارية عن الأعراض أو موضعها إلى خادم SkinAI. يرسل الخادم الصورة فقط إلى Ivy AI للفحص؛ ولا يرسل التفاصيل الاختيارية إلى Ivy AI. النتيجة تقدير للفحص وليست تشخيصًا. تابع فقط إذا وافقت.',
     'analyzeImage': 'تحليل الصورة',
     'scanBadInput': 'تحقق من الصورة والتفاصيل ثم حاول مجددًا.',
     'mockHistoryNotSupported':
@@ -190,6 +193,36 @@ const translationsAr = <String, Map<String, String>>{
     'scanQuotaExceeded':
         'مزوّد الفحص مشغول أو بلغ حد الطلبات. يرجى المحاولة لاحقًا.',
     'scanServerError': 'حدث خطأ في خادم الفحص. يرجى المحاولة لاحقًا.',
+    'aiProviderNotConfigured':
+        'مزوّد الذكاء الاصطناعي غير مُعدّ. يرجى التواصل مع الدعم.',
+    'aiProviderAuthFailed':
+        'رفض مزوّد الذكاء الاصطناعي بيانات اعتماد الخادم. يرجى التواصل مع الدعم.',
+    'aiProviderQuotaExceeded':
+        'مزوّد الذكاء الاصطناعي مشغول أو بلغ حد الطلبات. يرجى المحاولة لاحقًا.',
+    'aiProviderTimeout':
+        'لم يستجب مزوّد الذكاء الاصطناعي في الوقت المناسب. يرجى المحاولة مجددًا.',
+    'aiProviderUnavailable':
+        'مزوّد الذكاء الاصطناعي غير متاح مؤقتًا. يرجى المحاولة لاحقًا.',
+    'aiProviderBadRequest':
+        'لم يتمكن مزوّد الذكاء الاصطناعي من قبول الطلب. تحقّق من الصورة أو صياغة السؤال وحاول مجددًا.',
+    'aiProviderNetwork':
+        'تعذّر الوصول إلى مزوّد الذكاء الاصطناعي. تحقّق من اتصال الإنترنت وحاول مجددًا.',
+    'skinchatGeneralMode':
+        'تُنشأ إجابات العناية العامة بالبشرة باستخدام Google Gemini. يُرسل نص سؤالك الحالي فقط؛ ولا يضيف SkinAI صورًا أو نتائج فحص أو تشخيصات أو تفاصيل الملف الشخصي أو بيانات شخصية أخرى. لا تُدرج معلومات شخصية.',
+    'skinchatGeminiConsentTitle': 'هل تسمح لـ Google Gemini بمعالجة سؤالك؟',
+    'skinchatGeminiConsentBody':
+        'يُرسل نص السؤال الذي تكتبه فقط إلى Google Gemini للحصول على رد تثقيفي عام. لا يضيف SkinAI صورًا أو نتائج فحص أو تشخيصات أو تفاصيل الملف الشخصي أو بيانات شخصية أخرى. لا تذكر أسماء أو معلومات شخصية في سؤالك. تُعالج أسئلة التشخيص والطوارئ محليًا بردود السلامة. تابع فقط إذا وافقت.',
+    'skinchatGeminiConsentAccept': 'السماح والمتابعة',
+    'skinchatGeminiConsentDecline': 'ليس الآن',
+    'skinchatGeminiConsentDeclined':
+        'لم تُرسل أي رسالة. يمكنك متابعة عرض المحادثات المحفوظة، والسماح لـ Gemini لاحقًا من الإعدادات إذا رغبت.',
+    'skinchatGeminiConsentSaveFailed':
+        'تعذّر حفظ الموافقة، لذلك لم تُرسل الرسالة. يرجى المحاولة مجددًا.',
+    'skinchatGeminiConsentSetting': 'موافقة SkinChat على Google Gemini',
+    'skinchatGeminiConsentAllowed':
+        'مسموح. أوقف المفتاح لسحب الموافقة؛ وسيُطلب الإذن مجددًا قبل الإرسال.',
+    'skinchatGeminiConsentRevoked':
+        'غير مسموح. تظل المحادثات المحفوظة متاحة؛ وسيُطلب الإذن قبل الإرسال.',
     'historyConsent': 'حفظ سجل التحليلات على هذا الجهاز',
     'historyConsentDetail': 'تُحفظ النتيجة والملخص والتوقيت؛ ولا تُحفظ الصورة.',
     'accountHistoryConsent': 'حفظ تفاصيل الفحص في حسابي',
@@ -203,6 +236,8 @@ const translationsAr = <String, Map<String, String>>{
         'ستُحفظ نتيجة الفحص وتفاصيله في حسابك. لن تُخزّن الصورة إلا إذا فعّلت حفظ الصورة الأصلية بشكل منفصل.',
     'accountImageConsentBody':
         'ستُحفظ نتيجة الفحص وتفاصيله، إلى جانب الصورة الأصلية التي اخترتها، في حسابك. تُخزّن الصورة بشكل خاص ولا تكون متاحة للعامة.',
+    'medicalAssessmentStorageConsentBody':
+        'ستُحفظ إجابات التقييم ونتيجة الفحص وصورة البشرة الأصلية وأي صور للأدوية أو تقارير ترفقها كنسخة مشفرة في حسابك الموثّق للرجوع إليها لاحقًا. يمكنك إيقاف الحفظ قبل الإرسال.',
     'analyzeWithoutSaving': 'تحليل دون حفظ في الحساب',
     'consentAndAnalyze': 'أوافق وأحلّل',
     'imageStorageUnavailable':
@@ -1056,6 +1091,8 @@ const translationsAr = <String, Map<String, String>>{
     'medicationAnalysis': 'معلومات الدواء',
     'medicationSafetyWarning':
         'لا تبدأ أو تغيّر أو توقف أي دواء دون موافقة طبيبك.',
+    'medicationInformationDisclaimer':
+        'معلومات عامة عن الأدوية فقط. لا تُغني عن نصيحة طبيبك أو الصيدلي.',
     'potentialBenefits': 'الفوائد المحتملة (وفق النشرة المشار إليها)',
     'potentialRisks': 'المخاطر والسلبيات المحتملة',
     'medicationName': 'الاسم على العبوة',
@@ -1080,6 +1117,9 @@ const translationsAr = <String, Map<String, String>>{
     'unverified': 'غير متحقق منه',
     'referenceSource': 'المصدر',
     'examinationInterpretation': 'تفسير التقرير الطبي',
+    'examinationDate': 'تاريخ الفحص',
+    'doctorFindings': 'نتائج الطبيب',
+    'documentedDiagnosis': 'التشخيص الموثق',
     'examinationRecordDetails': 'تفاصيل سجل الفحص',
     'assessmentSummary': 'ملخص التقييم المحدد',
     'recordSource': 'مصدر السجل',
@@ -1093,6 +1133,10 @@ const translationsAr = <String, Map<String, String>>{
     'referenceRange': 'المدى المرجعي',
     'markedAbnormal': 'مُعلّم كغير طبيعي في التقرير',
     'conclusions': 'استنتاجات التقرير',
+    'recommendedTreatments': 'العلاجات الموصى بها',
+    'medicationNames': 'أسماء الأدوية',
+    'followUpInstructions': 'تعليمات المتابعة',
+    'otherReportText': 'نص التقرير الآخر',
     'uncertainty': 'مواضع عدم اليقين',
     'reassuringFindings': 'ملاحظات قد تكون مطمئنة',
     'concerningFindings': 'ملاحظات لمناقشتها مع الطبيب',

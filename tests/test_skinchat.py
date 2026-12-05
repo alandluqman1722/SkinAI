@@ -6,7 +6,6 @@ from backend.skinchat_ai import (
     classify_question,
     policy_response,
     selected_language,
-    skincare_unavailable_response,
 )
 
 
@@ -28,14 +27,11 @@ class SkinChatPolicyTests(unittest.TestCase):
         self.assertIn("urgent", policy_response("urgent", "en").lower())
         self.assertIn("can’t diagnose", policy_response("diagnosis", "en").lower())
 
-    def test_general_skin_questions_are_explicitly_unavailable(self):
+    def test_general_skin_questions_are_routed_for_education(self):
         self.assertEqual(
             classify_question("How do I care for oily skin?", []),
             "skincare",
         )
-        for language in ("en", "ar", "ku", "bad"):
-            with self.subTest(language=language):
-                self.assertTrue(skincare_unavailable_response(language).strip())
 
     def test_unrelated_questions_remain_out_of_scope(self):
         self.assertEqual(

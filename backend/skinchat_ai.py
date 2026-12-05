@@ -127,29 +127,6 @@ _URGENT_RESPONSE = {
         "چاڤدێریا بەلەز؛ ئەگەر هەناسەدانا تە گرانە، پەیوەندی ب فریاکەوتنێ بکە."
     ),
 }
-_SKINCHAT_UNAVAILABLE = {
-    "en": (
-        "SkinChat cannot generate skincare answers right now. You can still "
-        "view your saved conversation; consult a qualified dermatologist for "
-        "personal medical concerns."
-    ),
-    "ar": (
-        "لا تتوفر إجابات العناية بالبشرة في SkinChat حاليًا. يمكنك عرض "
-        "محادثاتك المحفوظة؛ واستشر طبيب جلدية مؤهلًا بشأن حالتك."
-    ),
-    "ku": (
-        "وەڵامی چاودێری پێست لە SkinChat ئێستا بەردەست نییە. دەتوانیت "
-        "گفتوگۆ پاشەکەوتکراوەکانت ببینیت؛ بۆ کێشەی تایبەتی تەندروستی "
-        "ڕاوێژ بە پزیشکی پێستی پسپۆڕ بکە."
-    ),
-    "bad": (
-        "بەرسڤێن چاڤدێریا پێستی ل SkinChat نوکە بەردەست نینن. تو دکاریت "
-        "گفتوگۆیێن پاراستی ببینی؛ بۆ نیگەرانیا تەندروستی یا تایبەت "
-        "ڕاوێژا دکتۆرێ پێست یێ پسپۆر وەرگرە."
-    ),
-}
-
-
 def detect_language(text: str) -> str:
     normalized = text.lower()
     if any(character in normalized for character in "êîûşç"):
@@ -205,10 +182,6 @@ def policy_response(category: str, language: str) -> str:
     if category == "diagnosis":
         return _DIAGNOSIS_REFUSAL[language]
     return _OUT_OF_SCOPE[language]
-
-
-def skincare_unavailable_response(language: str) -> str:
-    return _SKINCHAT_UNAVAILABLE[language]
 
 
 def _daily_limit(name: str, default: int) -> int:

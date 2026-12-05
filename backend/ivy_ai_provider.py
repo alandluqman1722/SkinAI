@@ -21,11 +21,24 @@ _MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 _logger = logging.getLogger(__name__)
 
 
+def _provider_error(
+    status_code: int,
+    detail: str,
+    category: str,
+) -> HTTPException:
+    return HTTPException(
+        status_code=status_code,
+        detail=detail,
+        headers={"X-SkinAI-Error-Category": category},
+    )
+
+
 def validate_ivy_response(payload: object) -> dict[str, object]:
     if not isinstance(payload, dict):
-        raise HTTPException(
-            status_code=502,
-            detail="Ivy AI returned an invalid response.",
+        raise _provider_error(
+            502,
+            "Ivy AI returned an invalid response.",
+            "unavailable",
         )
 
     result = payload.get("result")
@@ -44,9 +57,10 @@ def validate_ivy_response(payload: object) -> dict[str, object]:
         or not summary.strip()
         or len(summary) > 10000
     ):
-        raise HTTPException(
-            status_code=502,
-            detail="Ivy AI returned an invalid response.",
+        raise _provider_error(
+            502,
+            "Ivy AI returned an invalid response.",
+            "unavailable",
         )
     return {
         "result": result.strip(),
@@ -78,9 +92,10 @@ class IvyAIProvider:
                 started_at=started_at,
                 error_category="not_configured",
             )
-            raise HTTPException(
-                status_code=503,
-                detail="Ivy AI is not configured on the server.",
+            raise _provider_error(
+                503,
+                "Ivy AI is not configured on the server.",
+                "not_configured",
             )
 
         try:
@@ -104,74 +119,85 @@ class IvyAIProvider:
                 )
         except httpx.ConnectTimeout as error:
             self._log_failure(started_at, "connect_timeout")
-            raise HTTPException(
-                status_code=504,
-                detail="Could not connect to Ivy AI in time.",
+            raise _provider_error(
+                504,
+                "Could not connect to Ivy AI in time.",
+                "timeout",
             ) from error
         except httpx.ReadTimeout as error:
             self._log_failure(started_at, "read_timeout")
-            raise HTTPException(
-                status_code=504,
-                detail="Ivy AI did not return a result in time.",
+            raise _provider_error(
+                504,
+                "Ivy AI did not return a result in time.",
+                "timeout",
             ) from error
         except httpx.TimeoutException as error:
             self._log_failure(started_at, "timeout")
-            raise HTTPException(
-                status_code=504,
-                detail="Ivy AI request timed out.",
+            raise _provider_error(
+                504,
+                "Ivy AI request timed out.",
+                "timeout",
             ) from error
         except httpx.HTTPError as error:
             self._log_failure(started_at, "transport_error")
-            raise HTTPException(
-                status_code=502,
-                detail="Ivy AI could not be reached.",
+            raise _provider_error(
+                502,
+                "Ivy AI could not be reached.",
+                "network",
             ) from error
 
         status = response.status_code
         if status == 400:
             self._log_failure(started_at, "invalid_image", status)
-            raise HTTPException(
-                status_code=400,
-                detail="Ivy AI could not process this image. Try a clear JPG photo.",
+            raise _provider_error(
+                400,
+                "Ivy AI could not process this image. Try a clear JPG photo.",
+                "bad_request",
             )
-        if status == 403:
+        if status in (401, 403):
             self._log_failure(started_at, "credentials_rejected", status)
-            raise HTTPException(
-                status_code=503,
-                detail="Ivy AI rejected the server credentials. Check IVYAI_API_KEY.",
+            raise _provider_error(
+                503,
+                "Ivy AI rejected the server credentials. Check IVYAI_API_KEY.",
+                "auth_failed",
             )
         if status == 429:
             self._log_failure(started_at, "rate_limited", status)
-            raise HTTPException(
-                status_code=429,
-                detail="Ivy AI rate limit or quota reached. Try again later.",
+            raise _provider_error(
+                429,
+                "Ivy AI rate limit or quota reached. Try again later.",
+                "quota_exceeded",
             )
-        if status == 500:
+        if status >= 500:
             self._log_failure(started_at, "provider_error", status)
-            raise HTTPException(
-                status_code=502,
-                detail="Ivy AI is temporarily unavailable.",
+            raise _provider_error(
+                503,
+                "Ivy AI is temporarily unavailable.",
+                "unavailable",
             )
         if not response.is_success:
             self._log_failure(started_at, "http_error", status)
-            raise HTTPException(
-                status_code=502,
-                detail="Ivy AI could not complete the screening.",
+            raise _provider_error(
+                502,
+                "Ivy AI could not complete the screening.",
+                "unavailable",
             )
         if len(response.content) > _MAX_RESPONSE_BYTES:
             self._log_failure(started_at, "oversized_response", status)
-            raise HTTPException(
-                status_code=502,
-                detail="Ivy AI returned an oversized response.",
+            raise _provider_error(
+                502,
+                "Ivy AI returned an oversized response.",
+                "unavailable",
             )
 
         try:
             payload: Any = response.json()
         except (json.JSONDecodeError, ValueError):
             self._log_failure(started_at, "invalid_json", status)
-            raise HTTPException(
-                status_code=502,
-                detail="Ivy AI returned invalid JSON.",
+            raise _provider_error(
+                502,
+                "Ivy AI returned invalid JSON.",
+                "unavailable",
             ) from None
         try:
             result = validate_ivy_response(payload)

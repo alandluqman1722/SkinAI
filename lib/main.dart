@@ -36,6 +36,7 @@ import 'package:skin_ai/routines/routine_screens.dart';
 import 'package:skin_ai/notifications/notification_screens.dart';
 import 'package:skin_ai/skinchat/models/skinchat_models.dart';
 import 'package:skin_ai/skinchat/screens/skinchat_screen.dart';
+import 'package:skin_ai/skinchat/services/skinchat_api_service.dart';
 import 'package:skin_ai/doctors/doctor_screens.dart';
 import 'package:video_player/video_player.dart';
 import 'package:skin_ai/localization/app_localizations.dart';
@@ -656,7 +657,8 @@ String _authErrorText(AppController controller, AuthError error) {
 class ApiException implements Exception {
   final String message;
   final int? statusCode;
-  ApiException(this.message, {this.statusCode});
+  final String? errorCategory;
+  ApiException(this.message, {this.statusCode, this.errorCategory});
 }
 
 class ScanResult {
@@ -841,6 +843,7 @@ class SkinApi {
     Uint8List bytes,
     String filename, {
     required String idToken,
+    required bool externalProcessingConsent,
     bool saveHistory = false,
     String? location,
     String? duration,
@@ -864,6 +867,12 @@ class SkinApi {
       throw ApiException(
         'A signed-in account is required to analyze images.',
         statusCode: 401,
+      );
+    }
+    if (!externalProcessingConsent) {
+      throw ApiException(
+        'Explicit external processing consent is required.',
+        statusCode: 403,
       );
     }
 
@@ -897,9 +906,8 @@ class SkinApi {
       ..headers.addAll({
         'Accept': 'application/json',
         'Authorization': 'Bearer $idToken',
-      });
-
-    request.headers['Authorization'] = 'Bearer $idToken';
+      })
+      ..fields['external_processing_consent'] = 'true';
 
     final optionalFields = {
       if (saveHistory) 'save_history': 'true',
@@ -951,6 +959,7 @@ class SkinApi {
         throw ApiException(
           'The AI request could not be completed.',
           statusCode: response.statusCode,
+          errorCategory: response.headers['x-skinai-error-category'],
         );
       }
 
@@ -1235,7 +1244,11 @@ class AppController extends ChangeNotifier {
 
   String serverUrl = '';
   bool onboardingCompleted = false;
-  bool retainHistory = false;
+  bool retainHistory = true;
+  bool accountHistoryStorageEnabled = true;
+  bool originalImageStorageEnabled = true;
+  bool accountHistoryConsentGranted = false;
+  bool geminiProcessingConsentGranted = false;
   final SocialAuthService? _socialAuth;
   final FirebaseAuth? _firebaseAuth;
   final EmailPasswordAuthGateway? _auth;
@@ -1303,6 +1316,8 @@ class AppController extends ChangeNotifier {
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     _prefs = prefs;
+    geminiProcessingConsentGranted =
+        prefs.getBool('skinchat_gemini_processing_consent') ?? false;
     await routineController.init(preferences: prefs);
     routineController.addListener(notifyListeners);
 
@@ -1352,7 +1367,13 @@ class AppController extends ChangeNotifier {
       );
     }
     onboardingCompleted = prefs.getBool('onboarding_completed') ?? false;
-    retainHistory = prefs.getBool('retain_analysis_history') ?? false;
+    retainHistory = prefs.getBool('retain_analysis_history') ?? true;
+    accountHistoryStorageEnabled =
+        prefs.getBool('account_history_storage_enabled') ?? true;
+    originalImageStorageEnabled =
+        prefs.getBool('original_image_storage_enabled') ?? true;
+    accountHistoryConsentGranted =
+        prefs.getBool('account_history_storage_consent_granted') ?? false;
 
     serverUrl = prefs.getString('server') ?? defaultServer;
     _loadScans();
@@ -1506,6 +1527,20 @@ class AppController extends ChangeNotifier {
     final records = await _withMedicalScanApi((api) => api.listScans());
     _remoteScans = records.map(ScanRecord.fromMedicalRecord).toList();
     notifyListeners();
+  }
+
+  Future<List<SkinChatConversation>> loadSkinChatConversations() async {
+    final client = http.Client();
+    try {
+      final api = SkinChatApiService(
+        baseUrl: serverUrl,
+        idTokenProvider: () => getFirebaseIdToken(),
+        client: client,
+      );
+      return await api.listConversations();
+    } finally {
+      client.close();
+    }
   }
 
   Future<void> updateAccountScan(
@@ -2083,6 +2118,40 @@ class AppController extends ChangeNotifier {
   Future<void> setRetainHistory(bool value) async {
     await _prefs?.setBool('retain_analysis_history', value);
     retainHistory = value;
+    notifyListeners();
+  }
+
+  Future<void> setAccountHistoryStorageEnabled(bool value) async {
+    await _prefs?.setBool('account_history_storage_enabled', value);
+    accountHistoryStorageEnabled = value;
+    if (!value) {
+      await _prefs?.setBool('original_image_storage_enabled', false);
+      await _prefs?.setBool('account_history_storage_consent_granted', false);
+      originalImageStorageEnabled = false;
+      accountHistoryConsentGranted = false;
+    }
+    notifyListeners();
+  }
+
+  Future<void> setOriginalImageStorageEnabled(bool value) async {
+    await _prefs?.setBool('original_image_storage_enabled', value);
+    originalImageStorageEnabled = value;
+    notifyListeners();
+  }
+
+  Future<void> setAccountHistoryConsentGranted(bool value) async {
+    await _prefs?.setBool('account_history_storage_consent_granted', value);
+    accountHistoryConsentGranted = value;
+    notifyListeners();
+  }
+
+  Future<void> setGeminiProcessingConsent(bool value) async {
+    final preferences = _prefs;
+    if (preferences == null) {
+      throw StateError('The app controller has not been initialized.');
+    }
+    await preferences.setBool('skinchat_gemini_processing_consent', value);
+    geminiProcessingConsentGranted = value;
     notifyListeners();
   }
 
@@ -4205,6 +4274,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   int selectedIndex = 0;
   String _historySearchQuery = '';
   String? _selectedHistoryScanKey;
+  List<SkinChatConversation> _skinChatHistory = [];
+  String? _skinChatHistoryError;
+  bool _storagePreferencesLoaded = false;
   RoutineController? _observedRoutineController;
   StreamSubscription<Uri>? _widgetLinkSubscription;
 
@@ -4254,7 +4326,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final controller = AppScope.of(context).routineController;
+    final appController = AppScope.of(context);
+    final controller = appController.routineController;
+    if (!_storagePreferencesLoaded) {
+      _accountHistoryConsent = appController.accountHistoryStorageEnabled;
+      _originalImageConsent = appController.originalImageStorageEnabled;
+      _storagePreferencesLoaded = true;
+    }
     if (!identical(controller, _observedRoutineController)) {
       _widgetLinkSubscription?.cancel();
       _observedRoutineController = controller;
@@ -4310,17 +4388,30 @@ class _DashboardScreenState extends State<DashboardScreen> {
     setState(() {
       _refreshingAccountHistory = true;
       _accountHistoryErrorStatus = null;
+      _skinChatHistoryError = null;
     });
+    final appController = AppScope.read(context);
     try {
-      await AppScope.read(context).refreshAccountScans();
-    } on MedicalScanApiException catch (error) {
-      _accountHistoryErrorStatus = error.statusCode;
-    } on Exception {
-      _accountHistoryErrorStatus = 0;
-    } finally {
-      if (mounted) {
-        setState(() => _refreshingAccountHistory = false);
+      try {
+        await appController.refreshAccountScans();
+      } on MedicalScanApiException catch (error) {
+        _accountHistoryErrorStatus = error.statusCode;
+      } on Exception {
+        _accountHistoryErrorStatus = 0;
       }
+      final conversations = await appController.loadSkinChatConversations();
+      if (mounted) {
+        setState(() => _skinChatHistory = conversations);
+      }
+    } on SkinChatApiException catch (error) {
+      if (mounted) setState(() => _skinChatHistoryError = error.message);
+    } on Exception {
+      if (mounted) {
+        setState(() =>
+            _skinChatHistoryError = appController.t('secureHistoryError'));
+      }
+    } finally {
+      if (mounted) setState(() => _refreshingAccountHistory = false);
     }
   }
 
@@ -4412,8 +4503,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         picked = bytes;
         pickedName = x.name;
-        _accountHistoryConsent = false;
-        _originalImageConsent = false;
         result = null;
         _latestMedicalAssessment = null;
         scanError = null;
@@ -4438,6 +4527,55 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showNotice(context, controller.t('pickFirst'));
       return;
     }
+    var initialStorageConsent = _accountHistoryConsent &&
+        _originalImageConsent &&
+        _medicalImageStorageConfigured == true &&
+        controller.accountHistoryConsentGranted;
+    if (_accountHistoryConsent &&
+        _originalImageConsent &&
+        _medicalImageStorageConfigured == true &&
+        !controller.accountHistoryConsentGranted) {
+      final p = Pal.of(context);
+      final consent = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          backgroundColor: p.panel,
+          title: Text(
+            controller.t('accountHistoryConsentTitle'),
+            style: TextStyle(color: p.text),
+          ),
+          content: Text(
+            controller.t('medicalAssessmentStorageConsentBody'),
+            style: TextStyle(color: p.sub, height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, null),
+              child: Text(controller.t('cancel')),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text(controller.t('analyzeWithoutSaving')),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: Text(controller.t('consentAndAnalyze')),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || consent == null) return;
+      if (consent) {
+        try {
+          await controller.setAccountHistoryConsentGranted(true);
+          if (!mounted) return;
+          initialStorageConsent = true;
+        } on Exception {
+          if (mounted) showNotice(context, controller.t('historySaveFailed'));
+          return;
+        }
+      }
+    }
     setState(() => analyzing = true);
     try {
       final symptomLabels = _selectedSymptoms
@@ -4455,6 +4593,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             baseUrl: controller.serverUrl,
             tokenProvider: ({required forceRefresh}) =>
                 controller.getFirebaseIdToken(forceRefresh: forceRefresh),
+            initialStorageConsent: initialStorageConsent,
             bodyLocation: _selectedAreaLabel(controller),
             symptomsDuration: _selectedDuration == null
                 ? ''
@@ -4480,6 +4619,41 @@ class _DashboardScreenState extends State<DashboardScreen> {
           statusCode: 502,
         );
       }
+      final record = ScanRecord(
+        cls: skinResult,
+        conf: confidence.toDouble(),
+        mel: false,
+        ts: assessment.createdAt.millisecondsSinceEpoch,
+        analysisId: assessment.id,
+        summary: skinSummary,
+        bodyPart: selectedBodyRegion ?? controller.t('generalSkinConcern'),
+        concernType: _scanConcernLabel(controller, selectedConcern),
+        userId: controller.currentUser?.uid,
+        bodyLocation: _selectedAreaLabel(controller),
+        notes: [
+          if (concern != null) '${controller.t('concernLabel')}: $concern',
+          ...symptomLabels,
+        ].join('\n'),
+      );
+      String? persistenceError;
+      if (controller.retainHistory) {
+        try {
+          await controller.addScan(record);
+        } on Exception {
+          persistenceError = controller.t('historySaveFailed');
+        }
+      }
+      controller.rememberLatestSkinChatScan(
+        SkinChatScanContext(
+          scanId: assessment.id,
+          detectedCondition: skinResult,
+          confidence: confidence.toDouble(),
+          scanDate: assessment.createdAt,
+          summary: skinSummary,
+          bodyLocation: record.bodyLocation,
+        ),
+        imageBytes: image,
+      );
       setState(() {
         _latestMedicalAssessment = assessment;
         result = ScanResult(
@@ -4491,6 +4665,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
           concernLevel: assessment.safety.concernLevel,
           referralRequired: assessment.safety.referralRequired,
         );
+        scanError = persistenceError;
         scannedAt = assessment.createdAt;
       });
     } on MedicalAssessmentApiException catch (error) {
@@ -4510,9 +4685,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
       showNotice(context, a.t('pickFirst'));
       return;
     }
+    final externalProcessingConsent = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: Pal.of(context).panel,
+        title: Text(a.t('screeningConsentTitle')),
+        content: SingleChildScrollView(
+          child: Text(a.t('screeningConsentBody')),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(a.t('cancel')),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(a.t('consentAndAnalyze')),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || externalProcessingConsent != true) return;
     var saveToAccount = _accountHistoryConsent;
-    var saveOriginalImage = _originalImageConsent;
-    if (saveToAccount) {
+    var saveOriginalImage =
+        _originalImageConsent && _medicalImageStorageConfigured == true;
+    if (saveToAccount && !a.accountHistoryConsentGranted) {
       final p = Pal.of(context);
       final consent = await showDialog<bool>(
         context: context,
@@ -4548,10 +4745,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
       if (!consent) {
         saveToAccount = false;
         saveOriginalImage = false;
-        setState(() {
-          _accountHistoryConsent = false;
-          _originalImageConsent = false;
-        });
+      } else {
+        try {
+          await a.setAccountHistoryConsentGranted(true);
+          if (!mounted) return;
+        } on Exception {
+          if (mounted) showNotice(context, a.t('historySaveFailed'));
+          return;
+        }
       }
     }
     setState(() {
@@ -4581,6 +4782,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         bytes,
         pickedName,
         idToken: idToken,
+        externalProcessingConsent: true,
         saveHistory: saveToAccount,
         location: _selectedAreaLabel(a),
         duration: _selectedDuration == null ? '' : a.t(_selectedDuration!),
@@ -4699,20 +4901,33 @@ class _DashboardScreenState extends State<DashboardScreen> {
       setState(() {
         analyzing = false;
         _uploadingImage = false;
-        scanError = switch (e.statusCode) {
-          401 => a.t('authRequiredForAnalysis'),
-          400 => a.t('scanBadInput'),
-          403 => a.t('scanAccessDenied'),
-          409 => a.t('mockHistoryNotSupported'),
-          413 => a.t('imageTooLarge'),
-          429 => a.t('scanQuotaExceeded'),
-          500 => a.t('scanServerError'),
-          503 => a.t('apiServiceUnavailable'),
-          502 => a.t('scanProviderError'),
-          504 => a.t('scanTimeout'),
-          _ =>
-            e.statusCode == null ? a.t('errConnect') : a.t('apiRequestFailed'),
+        final providerErrorKey = switch (e.errorCategory) {
+          'not_configured' => 'aiProviderNotConfigured',
+          'auth_failed' => 'aiProviderAuthFailed',
+          'quota_exceeded' => 'aiProviderQuotaExceeded',
+          'timeout' => 'aiProviderTimeout',
+          'unavailable' => 'aiProviderUnavailable',
+          'bad_request' => 'aiProviderBadRequest',
+          'network' => 'aiProviderNetwork',
+          _ => null,
         };
+        scanError = providerErrorKey != null
+            ? a.t(providerErrorKey)
+            : switch (e.statusCode) {
+                401 => a.t('authRequiredForAnalysis'),
+                400 => a.t('scanBadInput'),
+                403 => a.t('scanAccessDenied'),
+                409 => a.t('mockHistoryNotSupported'),
+                413 => a.t('imageTooLarge'),
+                429 => a.t('scanQuotaExceeded'),
+                500 => a.t('scanServerError'),
+                503 => a.t('apiServiceUnavailable'),
+                502 => a.t('scanProviderError'),
+                504 => a.t('scanTimeout'),
+                _ => e.statusCode == null
+                    ? a.t('errConnect')
+                    : a.t('apiRequestFailed'),
+              };
       });
     } catch (_) {
       if (!mounted) return;
@@ -5257,6 +5472,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     AppController a, {
     SkinChatScanContext? scanContext,
     Uint8List? scanImageBytes,
+    String? conversationId,
   }) async {
     var attachedScan = scanContext ?? a.latestSkinChatScan;
     if (attachedScan == null) {
@@ -5272,7 +5488,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         builder: (_) => SkinChatScreen(
           baseUrl: a.serverUrl,
           languageCode: a.lang.locale.languageCode,
+          geminiConsentReader: () => a.geminiProcessingConsentGranted,
+          onGeminiConsentChanged: a.setGeminiProcessingConsent,
           scanContext: attachedScan,
+          initialConversationId: conversationId,
           scanImageBytes: scanImageBytes ??
               (attachedScan == null
                   ? null
@@ -6013,8 +6232,6 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         tooltip: a.t('removeImage'),
                         onPressed: () => setState(() {
                           picked = null;
-                          _accountHistoryConsent = false;
-                          _originalImageConsent = false;
                           result = null;
                           _latestMedicalAssessment = null;
                           scanError = null;
@@ -6081,6 +6298,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         onTap: analyzing ? () {} : () => _pick(ImageSource.camera),
       ),
       SwitchListTile(
+        key: const ValueKey('history-retention-toggle'),
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.x1),
         value: a.retainHistory,
         onChanged: analyzing
@@ -6105,14 +6323,24 @@ class _DashboardScreenState extends State<DashboardScreen> {
         activeThumbColor: p.accent,
       ),
       SwitchListTile(
+        key: const ValueKey('account-history-storage-toggle'),
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.x1),
         value: _accountHistoryConsent,
         onChanged: analyzing
             ? null
-            : (value) => setState(() {
-                  _accountHistoryConsent = value;
-                  if (!value) _originalImageConsent = false;
-                }),
+            : (value) async {
+                try {
+                  await a.setAccountHistoryStorageEnabled(value);
+                  if (mounted) {
+                    setState(() {
+                      _accountHistoryConsent = value;
+                      if (!value) _originalImageConsent = false;
+                    });
+                  }
+                } on Exception {
+                  if (mounted) showNotice(context, a.t('historySaveFailed'));
+                }
+              },
         title: Text(
           a.t('accountHistoryConsent'),
           style: TextStyle(color: p.text, fontSize: 13),
@@ -6124,13 +6352,21 @@ class _DashboardScreenState extends State<DashboardScreen> {
         activeThumbColor: p.accent,
       ),
       SwitchListTile(
+        key: const ValueKey('original-image-storage-toggle'),
         contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.x1),
         value: _originalImageConsent,
         onChanged: analyzing ||
                 !_accountHistoryConsent ||
                 _medicalImageStorageConfigured != true
             ? null
-            : (value) => setState(() => _originalImageConsent = value),
+            : (value) async {
+                try {
+                  await a.setOriginalImageStorageEnabled(value);
+                  if (mounted) setState(() => _originalImageConsent = value);
+                } on Exception {
+                  if (mounted) showNotice(context, a.t('historySaveFailed'));
+                }
+              },
         title: Text(
           a.t('originalImageConsent'),
           style: TextStyle(color: p.text, fontSize: 13),
@@ -6240,7 +6476,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _resultCard(AppController a, Pal p, ScanResult r) {
-    final scanContext = a.latestSkinChatScan;
+    final rememberedScan = a.latestSkinChatScan;
+    final scanContext = rememberedScan?.scanId == r.scanId
+        ? rememberedScan!
+        : SkinChatScanContext(
+            scanId: r.scanId,
+            detectedCondition: r.cls,
+            confidence: r.confidence,
+            scanDate: r.timestamp,
+            summary: r.summary,
+            bodyLocation: _selectedAreaLabel(a),
+          );
+    final scanImageBytes = rememberedScan?.scanId == r.scanId
+        ? a.latestSkinChatImageFor(scanContext)
+        : picked;
     final summaryPreview = _shortSummary(r.summary);
     final concernKey = switch (r.concernLevel) {
       'low' => 'concernLow',
@@ -6380,13 +6629,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           SizedBox(
             width: double.infinity,
             child: FilledButton.icon(
-              onPressed: scanContext == null
-                  ? null
-                  : () => _openSkinChat(
-                        a,
-                        scanContext: scanContext,
-                        scanImageBytes: a.latestSkinChatImageFor(scanContext),
-                      ),
+              onPressed: () => _openSkinChat(
+                a,
+                scanContext: scanContext,
+                scanImageBytes: scanImageBytes,
+              ),
               icon: const Icon(Icons.chat_bubble_outline_rounded),
               label: const Text('SkinChat AI'),
             ),
@@ -6433,6 +6680,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 .firstOrNull ??
             scans.firstOrNull;
         final activeKey = selected == null ? null : _historyScanKey(selected);
+        String chatDate(DateTime date) {
+          final local = date.toLocal();
+          return '${local.year}-${local.month.toString().padLeft(2, '0')}-'
+              '${local.day.toString().padLeft(2, '0')} '
+              '${local.hour.toString().padLeft(2, '0')}:'
+              '${local.minute.toString().padLeft(2, '0')}';
+        }
 
         final list = ListView(
           padding: const EdgeInsets.all(AppSpacing.x6),
@@ -6503,8 +6757,49 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 style: const TextStyle(color: Color(0xFFEF4444)),
               ),
             ],
+            if (_skinChatHistoryError != null) ...[
+              const SizedBox(height: AppSpacing.x3),
+              Text(
+                _skinChatHistoryError!,
+                style: const TextStyle(color: Color(0xFFEF4444)),
+              ),
+            ],
+            if (_skinChatHistory.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.x4),
+              Text(
+                'SkinChat AI',
+                style: TextStyle(
+                  color: p.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: AppSpacing.x2),
+              for (final conversation in _skinChatHistory)
+                Card(
+                  color: p.panel,
+                  child: ListTile(
+                    leading: Icon(
+                      Icons.forum_outlined,
+                      color: p.accent,
+                    ),
+                    title: Text(
+                      conversation.scanContext?.detectedCondition ??
+                          a.t('skinChatDescription'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    subtitle: Text(chatDate(conversation.updatedAt)),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => _openSkinChat(
+                      a,
+                      conversationId: conversation.id,
+                    ),
+                  ),
+                ),
+            ],
             const SizedBox(height: AppSpacing.x4),
-            if (scans.isEmpty) ...[
+            if (scans.isEmpty && _skinChatHistory.isEmpty) ...[
               const SizedBox(height: AppSpacing.x6),
               Icon(Icons.history_rounded, size: 75, color: p.accent),
               const SizedBox(height: AppSpacing.x4),
@@ -7555,6 +7850,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _setGeminiProcessingConsent(
+    AppController controller,
+    bool value,
+  ) async {
+    try {
+      await controller.setGeminiProcessingConsent(value);
+    } on Exception {
+      if (mounted) {
+        showNotice(context, controller.t('skinchatGeminiConsentSaveFailed'));
+      }
+    }
+  }
+
   Future<void> _editProfile() async {
     final a = AppScope.read(context);
     final p = Pal.settingsOf(context);
@@ -8290,6 +8598,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
               accent: violetAccent,
               onTap: () => unawaited(
                 _showInformation('privacy', text('privacyPolicy')),
+              ),
+            ),
+            divider(),
+            SwitchListTile.adaptive(
+              key: const ValueKey('settings-skinchat-gemini-consent'),
+              contentPadding: EdgeInsets.zero,
+              value: a.geminiProcessingConsentGranted,
+              onChanged: (value) =>
+                  unawaited(_setGeminiProcessingConsent(a, value)),
+              title: Text(text('skinchatGeminiConsentSetting')),
+              subtitle: Text(
+                text(
+                  a.geminiProcessingConsentGranted
+                      ? 'skinchatGeminiConsentAllowed'
+                      : 'skinchatGeminiConsentRevoked',
+                ),
               ),
             ),
             divider(),
